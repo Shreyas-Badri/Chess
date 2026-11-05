@@ -1,0 +1,853 @@
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { Chess, type Square, type Move } from 'chess.js';
+import type { PlayerColor, GameOverState, CapturedPieces, TimeControl } from '../types/chess';
+import { TIME_CONTROL_PRESETS } from '../types/chess';
+import { soundFX } from '../utils/audio';
+import { createMultiplayerChannel, type IMultiplayerChannel } from '../utils/supabase';
+
+export type HostColorPreference = 'w' | 'b' | 'random';
+
+export interface MultiplayerState {
+  roomCode: string | null;
+  isHost: boolean;
+  myColor: PlayerColor | null;
+  opponentConnected: boolean;
+  gameStatus: 'idle' | 'waiting_for_opponent' | 'playing' | 'game_over';
+  timeControl: TimeControl;
+  hostColorPref: HostColorPreference;
+  channelMode: 'supabase' | 'local';
+}
+
+export interface PendingPromotion {
+  from: Square;
+  to: Square;
+  color: PlayerColor;
+}
+
+export function useMultiplayerGame() {
+  const chessRef = useRef<Chess>(new Chess());
+  const channelRef = useRef<IMultiplayerChannel | null>(null);
+
+  // Connection & Room state
+  const [state, setState] = useState<MultiplayerState>({
+    roomCode: null,
+    isHost: false,
+    myColor: null,
+    opponentConnected: false,
+    gameStatus: 'idle',
+    timeControl: TIME_CONTROL_PRESETS[0], // Unlimited by default
+    hostColorPref: 'random',
+    channelMode: 'local',
+  });
+
+  // Game board state
+  const [fen, setFen] = useState<string>(() => chessRef.current.fen());
+  const [fenHistory, setFenHistory] = useState<string[]>(() => [chessRef.current.fen()]);
+  const [currentPly, setCurrentPly] = useState<number>(0);
+  const [history, setHistory] = useState<Move[]>([]);
+  const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
+  const [validMoves, setValidMoves] = useState<Move[]>([]);
+  const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
+
+  // Draw offer state
+  const [incomingDrawOffer, setIncomingDrawOffer] = useState<boolean>(false);
+  const [outgoingDrawOffer, setOutgoingDrawOffer] = useState<boolean>(false);
+
+  // Rematch offer state
+  const [incomingRematchOffer, setIncomingRematchOffer] = useState<boolean>(false);
+  const [outgoingRematchOffer, setOutgoingRematchOffer] = useState<boolean>(false);
+
+  // Timers
+  const [whiteTime, setWhiteTime] = useState<number>(0);
+  const [blackTime, setBlackTime] = useState<number>(0);
+
+  const [gameOver, setGameOver] = useState<GameOverState>({
+    isOver: false,
+    winner: null,
+    reason: null,
+    message: '',
+  });
+
+  const isViewingHistory = currentPly < history.length;
+  const displayedFen = fenHistory[currentPly] || fen;
+
+  const displayedLastMove = useMemo(() => {
+    if (currentPly === 0) return null;
+    const m = history[currentPly - 1];
+    return m ? { from: m.from, to: m.to } : null;
+  }, [currentPly, history]);
+
+  const activeColor: PlayerColor = useMemo(() => {
+    return (displayedFen.split(' ')[1] as PlayerColor) || 'w';
+  }, [displayedFen]);
+
+  const isMyTurn = state.gameStatus === 'playing' && state.myColor === activeColor;
+
+  // Find King square for check warning highlight
+  const checkSquare: Square | null = useMemo(() => {
+    try {
+      const tempChess = new Chess(displayedFen);
+      if (!tempChess.inCheck()) return null;
+      const turn = tempChess.turn();
+      const board = tempChess.board();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const piece = board[r][c];
+          if (piece && piece.type === 'k' && piece.color === turn) {
+            return piece.square;
+          }
+        }
+      }
+    } catch {
+      // fallback
+    }
+    return null;
+  }, [displayedFen]);
+
+  const isCheck: boolean = checkSquare !== null;
+
+  // Handle Timeout
+  const handleTimeout = useCallback((timedOutColor: PlayerColor) => {
+    const winner: PlayerColor = timedOutColor === 'w' ? 'b' : 'w';
+    const winnerName = winner === 'w' ? 'White' : 'Black';
+    const timedOutName = timedOutColor === 'w' ? 'White' : 'Black';
+    const goState: GameOverState = {
+      isOver: true,
+      winner,
+      reason: 'timeout',
+      message: `${timedOutName} ran out of time. ${winnerName} wins on time!`,
+    };
+    setGameOver(goState);
+    setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
+    soundFX.playGameOver();
+
+    channelRef.current?.send('timeout', { timedOutColor, goState });
+  }, []);
+
+  // Clocks countdown effect
+  useEffect(() => {
+    if (state.gameStatus !== 'playing' || state.timeControl.isUnlimited || gameOver.isOver || history.length === 0) {
+      return;
+    }
+
+    const interval = setInterval(() => {
+      if (activeColor === 'w') {
+        setWhiteTime((prev) => {
+          if (prev <= 1) {
+            handleTimeout('w');
+            return 0;
+          }
+          return prev - 1;
+        });
+      } else {
+        setBlackTime((prev) => {
+          if (prev <= 1) {
+            handleTimeout('b');
+            return 0;
+          }
+          return prev - 1;
+        });
+      }
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [state.gameStatus, state.timeControl.isUnlimited, gameOver.isOver, history.length, activeColor, handleTimeout]);
+
+  // Check Game Over condition
+  const checkGameOverState = useCallback((): GameOverState => {
+    const chess = chessRef.current;
+    if (chess.isCheckmate()) {
+      const winner: PlayerColor = chess.turn() === 'w' ? 'b' : 'w';
+      const winnerName = winner === 'w' ? 'White' : 'Black';
+      return {
+        isOver: true,
+        winner,
+        reason: 'checkmate',
+        message: `Checkmate! ${winnerName} wins.`,
+      };
+    }
+
+    if (chess.isStalemate()) {
+      return {
+        isOver: true,
+        winner: 'draw',
+        reason: 'stalemate',
+        message: 'Draw by Stalemate (no legal moves).',
+      };
+    }
+
+    if (chess.isThreefoldRepetition()) {
+      return {
+        isOver: true,
+        winner: 'draw',
+        reason: 'threefold_repetition',
+        message: 'Draw by Threefold Repetition.',
+      };
+    }
+
+    if (chess.isInsufficientMaterial()) {
+      return {
+        isOver: true,
+        winner: 'draw',
+        reason: 'insufficient_material',
+        message: 'Draw by Insufficient Mating Material.',
+      };
+    }
+
+    if (chess.isDraw()) {
+      return {
+        isOver: true,
+        winner: 'draw',
+        reason: 'fifty_moves',
+        message: 'Draw by 50-move rule.',
+      };
+    }
+
+    return {
+      isOver: false,
+      winner: null,
+      reason: null,
+      message: '',
+    };
+  }, []);
+
+  // Execute a verified local move & broadcast to remote opponent
+  const executeLocalMove = useCallback(
+    (moveData: { from: Square; to: Square; promotion?: string }) => {
+      try {
+        const chess = chessRef.current;
+        const mover: PlayerColor = chess.turn();
+
+        // Must be player's turn and player's color
+        if (mover !== state.myColor) return { success: false };
+
+        const result = chess.move(moveData);
+        if (!result) return { success: false };
+
+        const nextFen = chess.fen();
+        const nextHistory = chess.history({ verbose: true });
+        setFen(nextFen);
+        setHistory(nextHistory);
+        setFenHistory((prev) => [...prev, nextFen]);
+        setCurrentPly(nextHistory.length);
+        setSelectedSquare(null);
+        setValidMoves([]);
+
+        // Add increment
+        let newWhiteTime = whiteTime;
+        let newBlackTime = blackTime;
+        if (!state.timeControl.isUnlimited) {
+          if (mover === 'w') {
+            newWhiteTime += state.timeControl.incrementSeconds;
+            setWhiteTime(newWhiteTime);
+          } else {
+            newBlackTime += state.timeControl.incrementSeconds;
+            setBlackTime(newBlackTime);
+          }
+        }
+
+        // Evaluate Game Over
+        const goState = checkGameOverState();
+        if (goState.isOver) {
+          setGameOver(goState);
+          setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
+          soundFX.playGameOver();
+        } else {
+          // Play move sound
+          if (chess.inCheck()) soundFX.playCheck();
+          else if (result.flags.includes('k') || result.flags.includes('q')) soundFX.playCastle();
+          else if (result.flags.includes('c') || result.flags.includes('e')) soundFX.playCapture();
+          else soundFX.playMove();
+        }
+
+        // Broadcast move to remote opponent
+        channelRef.current?.send('move', {
+          moveData,
+          fen: nextFen,
+          whiteTime: newWhiteTime,
+          blackTime: newBlackTime,
+          goState,
+        });
+
+        return { success: true, mover };
+      } catch (err) {
+        console.error('Invalid local move:', err);
+        return { success: false };
+      }
+    },
+    [state.myColor, whiteTime, blackTime, state.timeControl, checkGameOverState]
+  );
+
+  // Apply move received from remote opponent
+  const applyRemoteMove = useCallback(
+    (payload: {
+      moveData: { from: Square; to: Square; promotion?: string };
+      fen: string;
+      whiteTime: number;
+      blackTime: number;
+      goState: GameOverState;
+    }) => {
+      try {
+        const chess = chessRef.current;
+        const result = chess.move(payload.moveData);
+        if (!result) return;
+
+        const nextFen = chess.fen();
+        const nextHistory = chess.history({ verbose: true });
+        setFen(nextFen);
+        setHistory(nextHistory);
+        setFenHistory((prev) => [...prev, nextFen]);
+        setCurrentPly(nextHistory.length);
+        setSelectedSquare(null);
+        setValidMoves([]);
+
+        if (!state.timeControl.isUnlimited) {
+          setWhiteTime(payload.whiteTime);
+          setBlackTime(payload.blackTime);
+        }
+
+        if (payload.goState?.isOver) {
+          setGameOver(payload.goState);
+          setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
+          soundFX.playGameOver();
+        } else {
+          if (chess.inCheck()) soundFX.playCheck();
+          else if (result.flags.includes('k') || result.flags.includes('q')) soundFX.playCastle();
+          else if (result.flags.includes('c') || result.flags.includes('e')) soundFX.playCapture();
+          else soundFX.playMove();
+        }
+      } catch (err) {
+        console.error('Failed to apply remote move:', err);
+      }
+    },
+    [state.timeControl.isUnlimited]
+  );
+
+  // Square Click handler
+  const handleSquareClick = useCallback(
+    (square: Square) => {
+      if (gameOver.isOver || !isMyTurn) return { success: false };
+
+      if (isViewingHistory) {
+        setCurrentPly(history.length);
+        setSelectedSquare(null);
+        setValidMoves([]);
+        return { success: false };
+      }
+
+      const chess = chessRef.current;
+      const pieceOnSquare = chess.get(square);
+
+      if (selectedSquare) {
+        if (selectedSquare === square) {
+          setSelectedSquare(null);
+          setValidMoves([]);
+          return { success: false };
+        }
+
+        const validMove = validMoves.find((m) => m.to === square);
+        if (validMove) {
+          if (validMove.flags.includes('p')) {
+            setPendingPromotion({
+              from: selectedSquare,
+              to: square,
+              color: chess.turn(),
+            });
+            return { success: false };
+          }
+          return executeLocalMove({ from: selectedSquare, to: square });
+        }
+
+        if (pieceOnSquare && pieceOnSquare.color === state.myColor) {
+          setSelectedSquare(square);
+          const moves = chess.moves({ square, verbose: true });
+          setValidMoves(moves);
+          return { success: false };
+        }
+
+        setSelectedSquare(null);
+        setValidMoves([]);
+        return { success: false };
+      }
+
+      if (pieceOnSquare && pieceOnSquare.color === state.myColor) {
+        setSelectedSquare(square);
+        const moves = chess.moves({ square, verbose: true });
+        setValidMoves(moves);
+        return { success: false };
+      }
+
+      return { success: false };
+    },
+    [gameOver.isOver, isMyTurn, isViewingHistory, history.length, selectedSquare, validMoves, state.myColor, executeLocalMove]
+  );
+
+  // Drag and drop piece move
+  const handlePieceDrop = useCallback(
+    (from: Square, to: Square) => {
+      if (gameOver.isOver || !isMyTurn) return;
+
+      if (isViewingHistory) {
+        setCurrentPly(history.length);
+        return;
+      }
+
+      const legalMoves = chessRef.current.moves({ square: from, verbose: true });
+      const targetMove = legalMoves.find((m) => m.to === to);
+
+      if (targetMove) {
+        if (targetMove.flags.includes('p')) {
+          setPendingPromotion({
+            from,
+            to,
+            color: chessRef.current.turn(),
+          });
+        } else {
+          executeLocalMove({ from, to });
+        }
+      }
+    },
+    [gameOver.isOver, isMyTurn, isViewingHistory, history.length, executeLocalMove]
+  );
+
+  // Complete promotion
+  const completePromotion = useCallback(
+    (pieceType: 'q' | 'r' | 'b' | 'n') => {
+      if (!pendingPromotion) return { success: false };
+      const { from, to } = pendingPromotion;
+      setPendingPromotion(null);
+      return executeLocalMove({ from, to, promotion: pieceType });
+    },
+    [pendingPromotion, executeLocalMove]
+  );
+
+  const cancelPromotion = useCallback(() => {
+    setPendingPromotion(null);
+    setSelectedSquare(null);
+    setValidMoves([]);
+  }, []);
+
+  // Resign
+  const resign = useCallback(() => {
+    if (gameOver.isOver || !state.myColor) return;
+    const resigningColor = state.myColor;
+    const winner: PlayerColor = resigningColor === 'w' ? 'b' : 'w';
+    const winnerName = winner === 'w' ? 'White' : 'Black';
+    const resigningName = resigningColor === 'w' ? 'White' : 'Black';
+    const goState: GameOverState = {
+      isOver: true,
+      winner,
+      reason: 'resignation',
+      message: `${resigningName} resigned. ${winnerName} wins!`,
+    };
+
+    setGameOver(goState);
+    setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
+    soundFX.playGameOver();
+
+    channelRef.current?.send('resign', { resigningColor, goState });
+  }, [gameOver.isOver, state.myColor]);
+
+  // Offer Draw
+  const offerDraw = useCallback(() => {
+    if (gameOver.isOver || outgoingDrawOffer) return;
+    setOutgoingDrawOffer(true);
+    channelRef.current?.send('draw-offer', { offeredBy: state.myColor });
+  }, [gameOver.isOver, outgoingDrawOffer, state.myColor]);
+
+  // Respond to Draw Offer
+  const respondDraw = useCallback((accept: boolean) => {
+    setIncomingDrawOffer(false);
+    if (accept) {
+      const goState: GameOverState = {
+        isOver: true,
+        winner: 'draw',
+        reason: 'draw_agreed',
+        message: 'Game drawn by mutual agreement.',
+      };
+      setGameOver(goState);
+      setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
+      soundFX.playGameOver();
+
+      channelRef.current?.send('draw-response', { accepted: true, goState });
+    } else {
+      channelRef.current?.send('draw-response', { accepted: false });
+    }
+  }, []);
+
+  // Request Rematch
+  const requestRematch = useCallback(() => {
+    if (outgoingRematchOffer) return;
+    setOutgoingRematchOffer(true);
+    channelRef.current?.send('rematch-request', {});
+  }, [outgoingRematchOffer]);
+
+  // Restart match internally
+  const restartGame = useCallback((assignedColor: PlayerColor, tc: TimeControl) => {
+    chessRef.current = new Chess();
+    setFen(chessRef.current.fen());
+    setFenHistory([chessRef.current.fen()]);
+    setCurrentPly(0);
+    setHistory([]);
+    setSelectedSquare(null);
+    setValidMoves([]);
+    setPendingPromotion(null);
+    setIncomingDrawOffer(false);
+    setOutgoingDrawOffer(false);
+    setIncomingRematchOffer(false);
+    setOutgoingRematchOffer(false);
+    setGameOver({ isOver: false, winner: null, reason: null, message: '' });
+
+    setWhiteTime(tc.initialSeconds);
+    setBlackTime(tc.initialSeconds);
+
+    setState((prev) => ({
+      ...prev,
+      myColor: assignedColor,
+      timeControl: tc,
+      gameStatus: 'playing',
+    }));
+  }, []);
+
+  // Common listeners for moves, draws, resign, rematch
+  const setupCommonChannelListeners = useCallback(
+    (channel: IMultiplayerChannel) => {
+      channel.on('move', (payload) => {
+        applyRemoteMove(payload);
+      });
+
+      channel.on('resign', (payload) => {
+        setGameOver(payload.goState);
+        setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
+        soundFX.playGameOver();
+      });
+
+      channel.on('timeout', (payload) => {
+        setGameOver(payload.goState);
+        setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
+        soundFX.playGameOver();
+      });
+
+      channel.on('draw-offer', () => {
+        setIncomingDrawOffer(true);
+      });
+
+      channel.on('draw-response', (payload: { accepted: boolean; goState?: GameOverState }) => {
+        setOutgoingDrawOffer(false);
+        if (payload.accepted && payload.goState) {
+          setGameOver(payload.goState);
+          setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
+          soundFX.playGameOver();
+        }
+      });
+
+      channel.on('rematch-request', () => {
+        setIncomingRematchOffer(true);
+      });
+
+      channel.on('rematch-accept', (payload: { timeControl: TimeControl }) => {
+        setOutgoingRematchOffer(false);
+        setState((prev) => {
+          const nextColor: PlayerColor = prev.myColor === 'w' ? 'b' : 'w';
+          restartGame(nextColor, payload.timeControl);
+          return { ...prev, myColor: nextColor };
+        });
+      });
+
+      channel.on('rematch-decline', () => {
+        setOutgoingRematchOffer(false);
+      });
+    },
+    [applyRemoteMove, restartGame]
+  );
+
+  // Respond Rematch
+  const respondRematch = useCallback(
+    (accept: boolean) => {
+      setIncomingRematchOffer(false);
+      if (accept) {
+        // Swap colors for rematch
+        const newMyColor: PlayerColor = state.myColor === 'w' ? 'b' : 'w';
+        restartGame(newMyColor, state.timeControl);
+        channelRef.current?.send('rematch-accept', { timeControl: state.timeControl });
+      } else {
+        channelRef.current?.send('rematch-decline', {});
+      }
+    },
+    [state.myColor, state.timeControl, restartGame]
+  );
+
+  // Create Room (Host)
+  const createRoom = useCallback(
+    (timeControl: TimeControl, colorPref: HostColorPreference) => {
+      // 3-digit room code: 100 to 999
+      const code = Math.floor(100 + Math.random() * 900).toString();
+      const channel = createMultiplayerChannel(code);
+      channelRef.current = channel;
+
+      setState({
+        roomCode: code,
+        isHost: true,
+        myColor: null, // Assigned once guest joins or matches
+        opponentConnected: false,
+        gameStatus: 'waiting_for_opponent',
+        timeControl,
+        hostColorPref: colorPref,
+        channelMode: channel.mode,
+      });
+
+      // Listen for guest join
+      channel.on('guest-joined', () => {
+        // Decide colors
+        let hostColor: PlayerColor = 'w';
+        if (colorPref === 'w') hostColor = 'w';
+        else if (colorPref === 'b') hostColor = 'b';
+        else hostColor = Math.random() < 0.5 ? 'w' : 'b';
+
+        const guestColor: PlayerColor = hostColor === 'w' ? 'b' : 'w';
+
+        // Send start game packet to guest
+        channel.send('start-game', {
+          hostColor,
+          guestColor,
+          timeControl,
+        });
+
+        restartGame(hostColor, timeControl);
+        setState((prev) => ({
+          ...prev,
+          opponentConnected: true,
+          myColor: hostColor,
+          gameStatus: 'playing',
+        }));
+      });
+
+      setupCommonChannelListeners(channel);
+    },
+    [restartGame, setupCommonChannelListeners]
+  );
+
+  // Join Room (Guest)
+  const joinRoom = useCallback(
+    (code: string, onError: (msg: string) => void) => {
+      // Validate 3 digits
+      if (!/^\d{3}$/.test(code)) {
+        onError('Room code must be exactly 3 integers (e.g. 742)');
+        return;
+      }
+
+      const channel = createMultiplayerChannel(code);
+      channelRef.current = channel;
+
+      setState((prev) => ({
+        ...prev,
+        roomCode: code,
+        isHost: false,
+        channelMode: channel.mode,
+        gameStatus: 'waiting_for_opponent',
+      }));
+
+      // Listen for host's start-game event
+      channel.on('start-game', (payload: { hostColor: PlayerColor; guestColor: PlayerColor; timeControl: TimeControl }) => {
+        restartGame(payload.guestColor, payload.timeControl);
+        setState((prev) => ({
+          ...prev,
+          opponentConnected: true,
+          myColor: payload.guestColor,
+          timeControl: payload.timeControl,
+          gameStatus: 'playing',
+        }));
+      });
+
+      setupCommonChannelListeners(channel);
+
+      // Announce presence to host
+      setTimeout(() => {
+        channel.send('guest-joined', {});
+      }, 300);
+    },
+    [restartGame, setupCommonChannelListeners]
+  );
+
+  // Leave Room / Return to Menu
+  const leaveRoom = useCallback(() => {
+    channelRef.current?.leave();
+    channelRef.current = null;
+    chessRef.current = new Chess();
+    setState({
+      roomCode: null,
+      isHost: false,
+      myColor: null,
+      opponentConnected: false,
+      gameStatus: 'idle',
+      timeControl: TIME_CONTROL_PRESETS[0],
+      hostColorPref: 'random',
+      channelMode: 'local',
+    });
+    setFen(chessRef.current.fen());
+    setHistory([]);
+    setFenHistory([chessRef.current.fen()]);
+    setCurrentPly(0);
+    setGameOver({ isOver: false, winner: null, reason: null, message: '' });
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      channelRef.current?.leave();
+    };
+  }, []);
+
+  // History navigation methods
+  const goToMove = useCallback((plyIndex: number) => {
+    if (plyIndex >= 0 && plyIndex <= history.length) {
+      setCurrentPly(plyIndex);
+      setSelectedSquare(null);
+      setValidMoves([]);
+    }
+  }, [history.length]);
+
+  const goToPrevMove = useCallback(() => {
+    setCurrentPly((prev) => Math.max(0, prev - 1));
+    setSelectedSquare(null);
+    setValidMoves([]);
+  }, []);
+
+  const goToNextMove = useCallback(() => {
+    setCurrentPly((prev) => Math.min(history.length, prev + 1));
+    setSelectedSquare(null);
+    setValidMoves([]);
+  }, [history.length]);
+
+  const goToFirstMove = useCallback(() => {
+    setCurrentPly(0);
+    setSelectedSquare(null);
+    setValidMoves([]);
+  }, []);
+
+  const goToLastMove = useCallback(() => {
+    setCurrentPly(history.length);
+    setSelectedSquare(null);
+    setValidMoves([]);
+  }, [history.length]);
+
+  // Captured pieces calculation
+  const capturedPieces = useMemo(() => {
+    const defaultPieces = (): CapturedPieces => ({
+      w: { p: 0, n: 0, b: 0, r: 0, q: 0 },
+      b: { p: 0, n: 0, b: 0, r: 0, q: 0 },
+    });
+
+    try {
+      const startPieces = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+      const currentBoard = new Chess(displayedFen).board();
+
+      const alive = {
+        w: { p: 0, n: 0, b: 0, r: 0, q: 0 },
+        b: { p: 0, n: 0, b: 0, r: 0, q: 0 },
+      };
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const piece = currentBoard[r][c];
+          if (piece && piece.type !== 'k') {
+            alive[piece.color][piece.type]++;
+          }
+        }
+      }
+
+      const captured: CapturedPieces = {
+        w: {
+          p: Math.max(0, startPieces.p - alive.w.p),
+          n: Math.max(0, startPieces.n - alive.w.n),
+          b: Math.max(0, startPieces.b - alive.w.b),
+          r: Math.max(0, startPieces.r - alive.w.r),
+          q: Math.max(0, startPieces.q - alive.w.q),
+        },
+        b: {
+          p: Math.max(0, startPieces.p - alive.b.p),
+          n: Math.max(0, startPieces.n - alive.b.n),
+          b: Math.max(0, startPieces.b - alive.b.b),
+          r: Math.max(0, startPieces.r - alive.b.r),
+          q: Math.max(0, startPieces.q - alive.b.q),
+        },
+      };
+
+      const pieceValues = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+      let whiteScore = 0;
+      let blackScore = 0;
+
+      for (const t of ['p', 'n', 'b', 'r', 'q'] as const) {
+        whiteScore += alive.w[t] * pieceValues[t];
+        blackScore += alive.b[t] * pieceValues[t];
+      }
+
+      let advantage: { color: PlayerColor | null; points: number } = { color: null, points: 0 };
+      if (whiteScore > blackScore) advantage = { color: 'w', points: whiteScore - blackScore };
+      else if (blackScore > whiteScore) advantage = { color: 'b', points: blackScore - whiteScore };
+
+      return { captured, advantage };
+    } catch {
+      return { captured: defaultPieces(), advantage: { color: null, points: 0 } };
+    }
+  }, [displayedFen]);
+
+  // Format timer display
+  const formatTime = (color: PlayerColor): string => {
+    if (state.timeControl.isUnlimited) return '∞';
+    const s = color === 'w' ? whiteTime : blackTime;
+    const mins = Math.floor(s / 60);
+    const secs = s % 60;
+    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  };
+
+  const isLowTime = (color: PlayerColor): boolean => {
+    if (state.timeControl.isUnlimited) return false;
+    const s = color === 'w' ? whiteTime : blackTime;
+    return s > 0 && s <= 30;
+  };
+
+  return {
+    state,
+    chess: chessRef.current,
+    fen: displayedFen,
+    currentPly,
+    history,
+    selectedSquare,
+    validMoves,
+    lastMove: displayedLastMove,
+    checkSquare,
+    isCheck,
+    activeColor,
+    isMyTurn,
+    gameOver,
+    isViewingHistory,
+    capturedPieces,
+    pendingPromotion,
+    whiteTime,
+    blackTime,
+    incomingDrawOffer,
+    outgoingDrawOffer,
+    incomingRematchOffer,
+    outgoingRematchOffer,
+    createRoom,
+    joinRoom,
+    leaveRoom,
+    handleSquareClick,
+    handlePieceDrop,
+    completePromotion,
+    cancelPromotion,
+    resign,
+    offerDraw,
+    respondDraw,
+    requestRematch,
+    respondRematch,
+    goToMove,
+    goToPrevMove,
+    goToNextMove,
+    goToFirstMove,
+    goToLastMove,
+    formatTime,
+    isLowTime,
+  };
+}

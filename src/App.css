@@ -49,6 +49,27 @@ body, html {
   gap: 10px;
 }
 
+.back-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.back-menu-btn:hover {
+  background-color: #38342f;
+  color: var(--text-primary);
+  border-color: #4f4942;
+}
+
 .logo-icon {
   width: 28px;
   height: 28px;

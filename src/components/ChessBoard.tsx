@@ -95,7 +95,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
   return (
     <div className="chessboard-container">
-      <div className="chessboard">
+      <div className="chessboard cm-chessboard default">
         {rankIndices.map((rankIdx, visualRowIdx) =>
           fileIndices.map((fileIdx, visualColIdx) => {
             const fileChar = files[fileIdx];
