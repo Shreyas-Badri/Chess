@@ -57,6 +57,38 @@ export function useMultiplayerGame() {
   const [incomingRematchOffer, setIncomingRematchOffer] = useState<boolean>(false);
   const [outgoingRematchOffer, setOutgoingRematchOffer] = useState<boolean>(false);
 
+  // Premove state (Multiplayer only)
+  const [premove, setPremove] = useState<{ from: Square; to: Square } | null>(null);
+  const [premoveStart, setPremoveStart] = useState<Square | null>(null);
+  const premoveRef = useRef<{ from: Square; to: Square } | null>(null);
+
+  const cancelPremove = useCallback(() => {
+    setPremove(null);
+    setPremoveStart(null);
+    premoveRef.current = null;
+  }, []);
+
+  // Synchronized refs to avoid stale closures in event listeners
+  const myColorRef = useRef<PlayerColor | null>(state.myColor);
+  useEffect(() => {
+    myColorRef.current = state.myColor;
+  }, [state.myColor]);
+
+  const timeControlRef = useRef<TimeControl>(state.timeControl);
+  useEffect(() => {
+    timeControlRef.current = state.timeControl;
+  }, [state.timeControl]);
+
+  const outgoingRematchOfferRef = useRef<boolean>(outgoingRematchOffer);
+  useEffect(() => {
+    outgoingRematchOfferRef.current = outgoingRematchOffer;
+  }, [outgoingRematchOffer]);
+
+  const incomingRematchOfferRef = useRef<boolean>(incomingRematchOffer);
+  useEffect(() => {
+    incomingRematchOfferRef.current = incomingRematchOffer;
+  }, [incomingRematchOffer]);
+
   // Timers
   const [whiteTime, setWhiteTime] = useState<number>(0);
   const [blackTime, setBlackTime] = useState<number>(0);
@@ -219,7 +251,7 @@ export function useMultiplayerGame() {
         const mover: PlayerColor = chess.turn();
 
         // Must be player's turn and player's color
-        if (mover !== state.myColor) return { success: false };
+        if (mover !== myColorRef.current) return { success: false };
 
         const result = chess.move(moveData);
         if (!result) return { success: false };
@@ -249,6 +281,9 @@ export function useMultiplayerGame() {
         // Evaluate Game Over
         const goState = checkGameOverState();
         if (goState.isOver) {
+          setPremove(null);
+          setPremoveStart(null);
+          premoveRef.current = null;
           setGameOver(goState);
           setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
           soundFX.playGameOver();
@@ -275,8 +310,13 @@ export function useMultiplayerGame() {
         return { success: false };
       }
     },
-    [state.myColor, whiteTime, blackTime, state.timeControl, checkGameOverState]
+    [whiteTime, blackTime, state.timeControl, checkGameOverState]
   );
+
+  const executeLocalMoveRef = useRef(executeLocalMove);
+  useEffect(() => {
+    executeLocalMoveRef.current = executeLocalMove;
+  }, [executeLocalMove]);
 
   // Apply move received from remote opponent
   const applyRemoteMove = useCallback(
@@ -307,14 +347,39 @@ export function useMultiplayerGame() {
         }
 
         if (payload.goState?.isOver) {
+          setPremove(null);
+          setPremoveStart(null);
+          premoveRef.current = null;
           setGameOver(payload.goState);
           setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
           soundFX.playGameOver();
-        } else {
-          if (chess.inCheck()) soundFX.playCheck();
-          else if (result.flags.includes('k') || result.flags.includes('q')) soundFX.playCastle();
-          else if (result.flags.includes('c') || result.flags.includes('e')) soundFX.playCapture();
-          else soundFX.playMove();
+          return;
+        }
+
+        if (chess.inCheck()) soundFX.playCheck();
+        else if (result.flags.includes('k') || result.flags.includes('q')) soundFX.playCastle();
+        else if (result.flags.includes('c') || result.flags.includes('e')) soundFX.playCapture();
+        else soundFX.playMove();
+
+        // Check if there is an active premove to execute now
+        const activePremove = premoveRef.current;
+        if (activePremove) {
+          setPremove(null);
+          setPremoveStart(null);
+          premoveRef.current = null;
+
+          const legalMoves = chess.moves({ square: activePremove.from, verbose: true });
+          const matched = legalMoves.find((m) => m.to === activePremove.to);
+          if (matched) {
+            const promo = matched.flags.includes('p') ? 'q' : undefined;
+            setTimeout(() => {
+              executeLocalMoveRef.current({
+                from: activePremove.from,
+                to: activePremove.to,
+                promotion: promo,
+              });
+            }, 10);
+          }
         }
       } catch (err) {
         console.error('Failed to apply remote move:', err);
@@ -326,7 +391,54 @@ export function useMultiplayerGame() {
   // Square Click handler
   const handleSquareClick = useCallback(
     (square: Square) => {
-      if (gameOver.isOver || !isMyTurn) return { success: false };
+      if (gameOver.isOver) return { success: false };
+
+      if (!isMyTurn) {
+        // Premove logic during opponent's turn
+        if (state.gameStatus !== 'playing') return { success: false };
+        const chess = chessRef.current;
+        const pieceOnSquare = chess.get(square);
+
+        if (premoveStart) {
+          if (premoveStart === square) {
+            // Deselect premove piece
+            setPremoveStart(null);
+            return { success: false };
+          }
+          if (pieceOnSquare && pieceOnSquare.color === state.myColor) {
+            // Switch premove selection to other piece
+            setPremoveStart(square);
+            return { success: false };
+          }
+          // Set premove
+          const pm = { from: premoveStart, to: square };
+          setPremove(pm);
+          premoveRef.current = pm;
+          setPremoveStart(null);
+          return { success: true };
+        }
+
+        if (pieceOnSquare && pieceOnSquare.color === state.myColor) {
+          // If clicking on existing premove start, clear premove
+          if (premove && premove.from === square) {
+            setPremove(null);
+            premoveRef.current = null;
+            setPremoveStart(null);
+            return { success: false };
+          }
+          setPremove(null);
+          premoveRef.current = null;
+          setPremoveStart(square);
+          return { success: false };
+        }
+
+        // Clicking empty or opponent square without premoveStart cancels any active premove
+        if (premove) {
+          setPremove(null);
+          premoveRef.current = null;
+        }
+        return { success: false };
+      }
 
       if (isViewingHistory) {
         setCurrentPly(history.length);
@@ -379,13 +491,38 @@ export function useMultiplayerGame() {
 
       return { success: false };
     },
-    [gameOver.isOver, isMyTurn, isViewingHistory, history.length, selectedSquare, validMoves, state.myColor, executeLocalMove]
+    [
+      gameOver.isOver,
+      isMyTurn,
+      state.gameStatus,
+      premoveStart,
+      premove,
+      isViewingHistory,
+      history.length,
+      selectedSquare,
+      validMoves,
+      state.myColor,
+      executeLocalMove,
+    ]
   );
 
   // Drag and drop piece move
   const handlePieceDrop = useCallback(
     (from: Square, to: Square) => {
-      if (gameOver.isOver || !isMyTurn) return;
+      if (gameOver.isOver) return;
+
+      if (!isMyTurn) {
+        if (state.gameStatus === 'playing' && from !== to) {
+          const piece = chessRef.current.get(from);
+          if (piece && piece.color === state.myColor) {
+            const pm = { from, to };
+            setPremove(pm);
+            premoveRef.current = pm;
+            setPremoveStart(null);
+          }
+        }
+        return;
+      }
 
       if (isViewingHistory) {
         setCurrentPly(history.length);
@@ -407,7 +544,7 @@ export function useMultiplayerGame() {
         }
       }
     },
-    [gameOver.isOver, isMyTurn, isViewingHistory, history.length, executeLocalMove]
+    [gameOver.isOver, isMyTurn, state.gameStatus, state.myColor, isViewingHistory, history.length, executeLocalMove]
   );
 
   // Complete promotion
@@ -475,13 +612,6 @@ export function useMultiplayerGame() {
     }
   }, []);
 
-  // Request Rematch
-  const requestRematch = useCallback(() => {
-    if (outgoingRematchOffer) return;
-    setOutgoingRematchOffer(true);
-    channelRef.current?.send('rematch-request', {});
-  }, [outgoingRematchOffer]);
-
   // Restart match internally
   const restartGame = useCallback((assignedColor: PlayerColor, tc: TimeControl) => {
     chessRef.current = new Chess();
@@ -492,6 +622,9 @@ export function useMultiplayerGame() {
     setSelectedSquare(null);
     setValidMoves([]);
     setPendingPromotion(null);
+    setPremove(null);
+    setPremoveStart(null);
+    premoveRef.current = null;
     setIncomingDrawOffer(false);
     setOutgoingDrawOffer(false);
     setIncomingRematchOffer(false);
@@ -509,6 +642,41 @@ export function useMultiplayerGame() {
     }));
   }, []);
 
+  // Respond Rematch
+  const respondRematch = useCallback(
+    (accept: boolean) => {
+      setIncomingRematchOffer(false);
+      setOutgoingRematchOffer(false);
+      if (accept) {
+        // Swap colors for rematch
+        const currentCol = myColorRef.current || 'w';
+        const newMyColor: PlayerColor = currentCol === 'w' ? 'b' : 'w';
+        const tc = timeControlRef.current;
+        restartGame(newMyColor, tc);
+        channelRef.current?.send('rematch-accept', { timeControl: tc });
+      } else {
+        channelRef.current?.send('rematch-decline', {});
+      }
+    },
+    [restartGame]
+  );
+
+  const respondRematchRef = useRef(respondRematch);
+  useEffect(() => {
+    respondRematchRef.current = respondRematch;
+  }, [respondRematch]);
+
+  // Request Rematch
+  const requestRematch = useCallback(() => {
+    if (incomingRematchOfferRef.current) {
+      respondRematch(true);
+      return;
+    }
+    if (outgoingRematchOffer) return;
+    setOutgoingRematchOffer(true);
+    channelRef.current?.send('rematch-request', {});
+  }, [outgoingRematchOffer, respondRematch]);
+
   // Common listeners for moves, draws, resign, rematch
   const setupCommonChannelListeners = useCallback(
     (channel: IMultiplayerChannel) => {
@@ -517,12 +685,18 @@ export function useMultiplayerGame() {
       });
 
       channel.on('resign', (payload) => {
+        setPremove(null);
+        setPremoveStart(null);
+        premoveRef.current = null;
         setGameOver(payload.goState);
         setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
         soundFX.playGameOver();
       });
 
       channel.on('timeout', (payload) => {
+        setPremove(null);
+        setPremoveStart(null);
+        premoveRef.current = null;
         setGameOver(payload.goState);
         setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
         soundFX.playGameOver();
@@ -535,6 +709,9 @@ export function useMultiplayerGame() {
       channel.on('draw-response', (payload: { accepted: boolean; goState?: GameOverState }) => {
         setOutgoingDrawOffer(false);
         if (payload.accepted && payload.goState) {
+          setPremove(null);
+          setPremoveStart(null);
+          premoveRef.current = null;
           setGameOver(payload.goState);
           setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
           soundFX.playGameOver();
@@ -542,39 +719,27 @@ export function useMultiplayerGame() {
       });
 
       channel.on('rematch-request', () => {
-        setIncomingRematchOffer(true);
+        if (outgoingRematchOfferRef.current) {
+          respondRematchRef.current(true);
+        } else {
+          setIncomingRematchOffer(true);
+        }
       });
 
       channel.on('rematch-accept', (payload: { timeControl: TimeControl }) => {
         setOutgoingRematchOffer(false);
-        setState((prev) => {
-          const nextColor: PlayerColor = prev.myColor === 'w' ? 'b' : 'w';
-          restartGame(nextColor, payload.timeControl);
-          return { ...prev, myColor: nextColor };
-        });
+        setIncomingRematchOffer(false);
+        const currentCol = myColorRef.current || 'w';
+        const nextColor: PlayerColor = currentCol === 'w' ? 'b' : 'w';
+        restartGame(nextColor, payload.timeControl);
       });
 
       channel.on('rematch-decline', () => {
         setOutgoingRematchOffer(false);
+        setIncomingRematchOffer(false);
       });
     },
     [applyRemoteMove, restartGame]
-  );
-
-  // Respond Rematch
-  const respondRematch = useCallback(
-    (accept: boolean) => {
-      setIncomingRematchOffer(false);
-      if (accept) {
-        // Swap colors for rematch
-        const newMyColor: PlayerColor = state.myColor === 'w' ? 'b' : 'w';
-        restartGame(newMyColor, state.timeControl);
-        channelRef.current?.send('rematch-accept', { timeControl: state.timeControl });
-      } else {
-        channelRef.current?.send('rematch-decline', {});
-      }
-    },
-    [state.myColor, state.timeControl, restartGame]
   );
 
   // Create Room (Host)
@@ -674,6 +839,9 @@ export function useMultiplayerGame() {
     channelRef.current?.leave();
     channelRef.current = null;
     chessRef.current = new Chess();
+    setPremove(null);
+    setPremoveStart(null);
+    premoveRef.current = null;
     setState({
       roomCode: null,
       isHost: false,
@@ -704,6 +872,9 @@ export function useMultiplayerGame() {
       setCurrentPly(plyIndex);
       setSelectedSquare(null);
       setValidMoves([]);
+      setPremove(null);
+      setPremoveStart(null);
+      premoveRef.current = null;
     }
   }, [history.length]);
 
@@ -711,18 +882,27 @@ export function useMultiplayerGame() {
     setCurrentPly((prev) => Math.max(0, prev - 1));
     setSelectedSquare(null);
     setValidMoves([]);
+    setPremove(null);
+    setPremoveStart(null);
+    premoveRef.current = null;
   }, []);
 
   const goToNextMove = useCallback(() => {
     setCurrentPly((prev) => Math.min(history.length, prev + 1));
     setSelectedSquare(null);
     setValidMoves([]);
+    setPremove(null);
+    setPremoveStart(null);
+    premoveRef.current = null;
   }, [history.length]);
 
   const goToFirstMove = useCallback(() => {
     setCurrentPly(0);
     setSelectedSquare(null);
     setValidMoves([]);
+    setPremove(null);
+    setPremoveStart(null);
+    premoveRef.current = null;
   }, []);
 
   const goToLastMove = useCallback(() => {
@@ -830,6 +1010,9 @@ export function useMultiplayerGame() {
     outgoingDrawOffer,
     incomingRematchOffer,
     outgoingRematchOffer,
+    premove,
+    premoveStart,
+    cancelPremove,
     createRoom,
     joinRoom,
     leaveRoom,

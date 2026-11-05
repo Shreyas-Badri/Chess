@@ -426,6 +426,9 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
               checkSquare={mp.checkSquare}
               onSquareClick={mp.handleSquareClick}
               onPieceDrop={mp.handlePieceDrop}
+              premove={mp.premove}
+              premoveStartSquare={mp.premoveStart}
+              onPremoveCancel={mp.cancelPremove}
             />
           </div>
 
@@ -565,8 +568,8 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
         </div>
       )}
 
-      {/* Incoming Rematch Offer Modal */}
-      {mp.incomingRematchOffer && (
+      {/* Incoming Rematch Offer Modal (shown only if game over modal is not active) */}
+      {!mp.gameOver.isOver && mp.incomingRematchOffer && (
         <div className="modal-backdrop">
           <div className="mp-dialog-card">
             <h3 className="mp-dialog-title">Rematch Request</h3>
@@ -627,7 +630,13 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
           onRematch={mp.requestRematch}
           onChangeSettings={() => {
             mp.leaveRoom();
+            onBackToMenu();
           }}
+          rematchRequested={mp.outgoingRematchOffer}
+          incomingRematch={mp.incomingRematchOffer}
+          onAcceptRematch={() => mp.respondRematch(true)}
+          onDeclineRematch={() => mp.respondRematch(false)}
+          isMultiplayer={true}
         />
       )}
     </div>

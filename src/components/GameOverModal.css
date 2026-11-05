@@ -47,6 +47,35 @@
   line-height: 1.4;
 }
 
+.rematch-incoming-banner {
+  background: rgba(129, 182, 76, 0.18);
+  border: 1px solid rgba(129, 182, 76, 0.35);
+  color: #92c55d;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  animation: pulse-border 1.5s infinite;
+}
+
+@keyframes pulse-border {
+  0%, 100% { border-color: rgba(129, 182, 76, 0.35); }
+  50% { border-color: #81b64c; }
+}
+
+.spin-icon {
+  animation: spin 2s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 .gameover-actions {
   display: flex;
   gap: 12px;
@@ -62,6 +91,10 @@
   border: none;
   transition: all 0.15s ease;
   flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
 }
 
 .gameover-btn.primary {
@@ -69,8 +102,15 @@
   color: #ffffff;
 }
 
-.gameover-btn.primary:hover {
+.gameover-btn.primary:hover:not(:disabled) {
   background-color: #92c55d;
+}
+
+.gameover-btn.primary:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+  background-color: #55504a;
+  color: #aaa;
 }
 
 .gameover-btn.secondary {
@@ -82,4 +122,18 @@
 .gameover-btn.secondary:hover {
   background-color: #443f39;
   color: #ffffff;
+}
+
+.decline-rematch-link {
+  background: none;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  margin-top: 12px;
+  text-decoration: underline;
+}
+
+.decline-rematch-link:hover {
+  color: #fff;
 }

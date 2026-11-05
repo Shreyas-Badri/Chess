@@ -1,19 +1,29 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import type { GameOverState } from '../types/chess';
-import { Trophy, Scale } from 'lucide-react';
+import { Trophy, Scale, Check, Clock, RefreshCw } from 'lucide-react';
 import './GameOverModal.css';
 
 interface GameOverModalProps {
   gameOver: GameOverState;
   onRematch: () => void;
   onChangeSettings: () => void;
+  rematchRequested?: boolean;
+  incomingRematch?: boolean;
+  onAcceptRematch?: () => void;
+  onDeclineRematch?: () => void;
+  isMultiplayer?: boolean;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = ({
   gameOver,
   onRematch,
   onChangeSettings,
+  rematchRequested = false,
+  incomingRematch = false,
+  onAcceptRematch,
+  onDeclineRematch,
+  isMultiplayer = false,
 }) => {
   const isDraw = gameOver.winner === 'draw';
   const isWinner = gameOver.winner === 'w' || gameOver.winner === 'b';
@@ -47,14 +57,56 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
         <p className="gameover-reason">{gameOver.message}</p>
 
+        {/* Incoming Rematch Banner in Multiplayer */}
+        {isMultiplayer && incomingRematch && (
+          <div className="rematch-incoming-banner">
+            <RefreshCw size={16} className="spin-icon" />
+            <span>Opponent offered a rematch with swapped colors!</span>
+          </div>
+        )}
+
         <div className="gameover-actions">
           <button type="button" className="gameover-btn secondary" onClick={onChangeSettings}>
-            Change Rules / Mode
+            {isMultiplayer ? 'Leave to Lobby' : 'Change Rules / Mode'}
           </button>
-          <button type="button" className="gameover-btn primary" onClick={onRematch}>
-            Play Again
-          </button>
+
+          {isMultiplayer && incomingRematch ? (
+            <button
+              type="button"
+              className="gameover-btn primary accept-rematch-btn"
+              onClick={onAcceptRematch || onRematch}
+            >
+              <Check size={16} />
+              <span>Accept Rematch</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`gameover-btn primary ${rematchRequested ? 'waiting-rematch' : ''}`}
+              onClick={onRematch}
+              disabled={rematchRequested}
+            >
+              {rematchRequested ? (
+                <>
+                  <Clock size={16} className="spin-icon" />
+                  <span>Waiting for Opponent...</span>
+                </>
+              ) : (
+                <span>{isMultiplayer ? 'Play Again (Swap Colors)' : 'Play Again'}</span>
+              )}
+            </button>
+          )}
         </div>
+
+        {isMultiplayer && incomingRematch && onDeclineRematch && (
+          <button
+            type="button"
+            className="decline-rematch-link"
+            onClick={onDeclineRematch}
+          >
+            Decline Rematch
+          </button>
+        )}
       </div>
     </div>
   );
