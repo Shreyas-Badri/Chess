@@ -385,7 +385,7 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, color, className =
         </svg>
       );
 
-    case 'k': // KING
+    case 'k': // KING (Chess.com Neo Style)
       return (
         <svg
           xmlns="http://www.w3.org/2000/svg"
@@ -396,89 +396,103 @@ export const ChessPiece: React.FC<ChessPieceProps> = ({ type, color, className =
             <g
               style={{
                 fill: 'none',
-                fillOpacity: 1,
                 fillRule: 'evenodd',
                 stroke: '#1a1a1a',
                 strokeWidth: 1.5,
                 strokeLinecap: 'round',
                 strokeLinejoin: 'round',
                 strokeMiterlimit: 4,
-                strokeDasharray: 'none',
-                strokeOpacity: 1,
               }}
             >
+              {/* Top Cross */}
+              <path d="M 22.5,5.5 L 22.5,12" style={{ strokeWidth: 2 }} />
+              <path d="M 19,8.5 L 26,8.5" style={{ strokeWidth: 2 }} />
+
+              {/* Main Body Silhouette */}
               <path
-                d="M 22.5,11.63 L 22.5,6"
-                style={{ fill: 'none', stroke: '#1a1a1a', strokeLinejoin: 'miter' }}
+                d="M 11.5,39 L 33.5,39 C 33.5,39 36,38 36,36 C 36,34 34,33 34,33 C 34,33 36,31.5 36,29.5 C 36,27.5 33.5,26.5 33.5,26.5 C 24,8.5 21,8.5 11.5,26.5 C 11.5,26.5 9,27.5 9,29.5 C 9,31.5 11,33 11,33 C 11,33 9,34 9,36 C 9,38 11.5,39 11.5,39 z"
+                style={{ fill: '#ffffff', stroke: '#1a1a1a', strokeWidth: 1.5 }}
+              />
+
+              {/* Crown Arches & Contours */}
+              <path
+                d="M 22.5,12 C 19.5,17 16.5,21.5 13.5,25.5"
+                style={{ fill: 'none', stroke: '#1a1a1a', strokeWidth: 1.4 }}
               />
               <path
-                d="M 20,8 L 25,8"
-                style={{ fill: 'none', stroke: '#1a1a1a', strokeLinejoin: 'miter' }}
+                d="M 22.5,12 C 25.5,17 28.5,21.5 31.5,25.5"
+                style={{ fill: 'none', stroke: '#1a1a1a', strokeWidth: 1.4 }}
               />
               <path
-                d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 24,11.5 21,11.5 22.5,25 z"
-                style={{ fill: '#ffffff', stroke: '#1a1a1a', strokeLinecap: 'butt', strokeLinejoin: 'miter' }}
+                d="M 16.5,16.5 C 19.5,18 25.5,18 28.5,16.5"
+                style={{ fill: 'none', stroke: '#1a1a1a', strokeWidth: 1.3 }}
               />
+
+              {/* Waist Belt */}
               <path
-                d="M 11.5,37 C 17,40.5 27,40.5 33.5,37"
-                style={{ fill: '#ffffff', stroke: '#1a1a1a' }}
+                d="M 11.5,30 C 17,28.5 28,28.5 33.5,30"
+                style={{ fill: 'none', stroke: '#1a1a1a', strokeWidth: 1.5 }}
               />
+
+              {/* Base Pedestal Curve */}
               <path
-                d="M 11.5,30 C 17,27 27,27 33.5,30"
-                style={{ fill: '#ffffff', stroke: '#1a1a1a' }}
+                d="M 11.5,36.5 C 17,38 28,38 33.5,36.5"
+                style={{ fill: 'none', stroke: '#1a1a1a', strokeWidth: 1.5 }}
               />
-              <path
-                d="M 11.5,30 C 20,10 25,10 33.5,30 C 33.5,30 36.5,31 36.5,33 C 36.5,35 34.5,35.5 34.5,35.5 C 34.5,35.5 36.5,36.5 36.5,38.5 C 36.5,40.5 33.5,40 33.5,40 L 11.5,40 C 11.5,40 8.5,40.5 8.5,38.5 C 8.5,36.5 10.5,35.5 10.5,35.5 C 10.5,35.5 8.5,35 8.5,33 C 8.5,31 11.5,30 11.5,30 z"
-                style={{ fill: '#ffffff', stroke: '#1a1a1a' }}
-              />
-              <path
-                d="M 20,27 A 2.5,2.5 0 0,1 25,27 A 2.5,2.5 0 0,1 20,27 z"
-                style={{ fill: '#1a1a1a', stroke: '#1a1a1a' }}
-              />
+
+              {/* Crown Jewel */}
+              <circle cx="22.5" cy="22" r="2.2" style={{ fill: '#1a1a1a', stroke: 'none' }} />
             </g>
           ) : (
             <g
               style={{
                 fill: 'none',
-                fillOpacity: 1,
                 fillRule: 'evenodd',
                 stroke: '#181715',
                 strokeWidth: 1.5,
                 strokeLinecap: 'round',
                 strokeLinejoin: 'round',
                 strokeMiterlimit: 4,
-                strokeDasharray: 'none',
-                strokeOpacity: 1,
               }}
             >
+              {/* Top Cross */}
+              <path d="M 22.5,5.5 L 22.5,12" style={{ stroke: '#ffffff', strokeWidth: 2 }} />
+              <path d="M 19,8.5 L 26,8.5" style={{ stroke: '#ffffff', strokeWidth: 2 }} />
+
+              {/* Main Body Silhouette */}
               <path
-                d="M 22.5,11.63 L 22.5,6"
-                style={{ fill: 'none', stroke: '#181715', strokeLinejoin: 'miter' }}
+                d="M 11.5,39 L 33.5,39 C 33.5,39 36,38 36,36 C 36,34 34,33 34,33 C 34,33 36,31.5 36,29.5 C 36,27.5 33.5,26.5 33.5,26.5 C 24,8.5 21,8.5 11.5,26.5 C 11.5,26.5 9,27.5 9,29.5 C 9,31.5 11,33 11,33 C 11,33 9,34 9,36 C 9,38 11.5,39 11.5,39 z"
+                style={{ fill: '#262421', stroke: '#181715', strokeWidth: 1.5 }}
+              />
+
+              {/* Crown Arches & Contours */}
+              <path
+                d="M 22.5,12 C 19.5,17 16.5,21.5 13.5,25.5"
+                style={{ fill: 'none', stroke: '#ffffff', strokeWidth: 1.4 }}
               />
               <path
-                d="M 20,8 L 25,8"
-                style={{ fill: 'none', stroke: '#181715', strokeLinejoin: 'miter' }}
+                d="M 22.5,12 C 25.5,17 28.5,21.5 31.5,25.5"
+                style={{ fill: 'none', stroke: '#ffffff', strokeWidth: 1.4 }}
               />
               <path
-                d="M 22.5,25 C 22.5,25 27,17.5 25.5,14.5 C 24,11.5 21,11.5 22.5,25 z"
-                style={{ fill: '#262421', stroke: '#181715', strokeLinecap: 'butt', strokeLinejoin: 'miter' }}
+                d="M 16.5,16.5 C 19.5,18 25.5,18 28.5,16.5"
+                style={{ fill: 'none', stroke: '#ffffff', strokeWidth: 1.3 }}
               />
+
+              {/* Waist Belt */}
               <path
-                d="M 11.5,37 C 17,40.5 27,40.5 33.5,37"
-                style={{ fill: '#262421', stroke: '#ffffff' }}
+                d="M 11.5,30 C 17,28.5 28,28.5 33.5,30"
+                style={{ fill: 'none', stroke: '#ffffff', strokeWidth: 1.5 }}
               />
+
+              {/* Base Pedestal Curve */}
               <path
-                d="M 11.5,30 C 17,27 27,27 33.5,30"
-                style={{ fill: '#262421', stroke: '#ffffff' }}
+                d="M 11.5,36.5 C 17,38 28,38 33.5,36.5"
+                style={{ fill: 'none', stroke: '#ffffff', strokeWidth: 1.5 }}
               />
-              <path
-                d="M 11.5,30 C 20,10 25,10 33.5,30 C 33.5,30 36.5,31 36.5,33 C 36.5,35 34.5,35.5 34.5,35.5 C 34.5,35.5 36.5,36.5 36.5,38.5 C 36.5,40.5 33.5,40 33.5,40 L 11.5,40 C 11.5,40 8.5,40.5 8.5,38.5 C 8.5,36.5 10.5,35.5 10.5,35.5 C 10.5,35.5 8.5,35 8.5,33 C 8.5,31 11.5,30 11.5,30 z"
-                style={{ fill: '#262421', stroke: '#181715' }}
-              />
-              <path
-                d="M 20,27 A 2.5,2.5 0 0,1 25,27 A 2.5,2.5 0 0,1 20,27 z"
-                style={{ fill: '#ffffff', stroke: '#ffffff' }}
-              />
+
+              {/* Crown Jewel */}
+              <circle cx="22.5" cy="22" r="2.2" style={{ fill: '#ffffff', stroke: 'none' }} />
             </g>
           )}
         </svg>

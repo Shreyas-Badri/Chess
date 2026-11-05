@@ -369,3 +369,178 @@ body, html {
     width: min(84vw, 560px);
   }
 }
+
+/* =========================================
+   Dual Boards Mode (Side-by-Side Split View)
+   ========================================= */
+.dual-boards-wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
+.dual-boards-container {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 28px;
+  width: 100%;
+  overflow-x: auto;
+  padding: 4px 10px 20px;
+  box-sizing: border-box;
+}
+
+.dual-board-column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+  width: min(84vw, 560px);
+}
+
+.dual-board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 12px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  box-sizing: border-box;
+}
+
+.dual-board-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffffff;
+}
+
+.dual-swap-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 5px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.dual-swap-btn:hover {
+  background-color: #38342f;
+  color: #ffffff;
+  border-color: #554f47;
+}
+
+/* =========================================
+   Focus Mode (Chess.com Style)
+   ========================================= */
+.chess-app.focus-mode .app-header,
+.chess-app.focus-mode .side-panel {
+  display: none !important;
+}
+
+.chess-app.focus-mode {
+  background-color: #181715;
+}
+
+.chess-app.focus-mode .game-workspace {
+  max-width: 100%;
+  padding: 24px 16px;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+/* Floating Bar in Focus Mode */
+.focus-floating-bar {
+  position: fixed;
+  top: 16px;
+  right: 20px;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: rgba(38, 36, 33, 0.9);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(85, 79, 71, 0.7);
+  padding: 6px 10px;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.focus-bar-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #d1cfcd;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.focus-bar-btn:hover {
+  background-color: #38342f;
+  color: #ffffff;
+  border-color: #554f47;
+}
+
+.focus-bar-btn.exit-focus {
+  background-color: rgba(224, 83, 83, 0.2);
+  color: #ff8585;
+  border-color: rgba(224, 83, 83, 0.4);
+}
+
+.focus-bar-btn.exit-focus:hover {
+  background-color: #e05353;
+  color: #ffffff;
+}
+
+/* History Review Banner */
+.history-review-banner {
+  background-color: rgba(224, 83, 83, 0.15);
+  border: 1px solid #e05353;
+  color: #ff9494;
+  padding: 6px 14px;
+  border-radius: 6px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(84vw, 560px);
+  box-sizing: border-box;
+}
+
+.history-return-btn {
+  background-color: #e05353;
+  color: #ffffff;
+  border: none;
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.history-return-btn:hover {
+  background-color: #ff6b6b;
+}

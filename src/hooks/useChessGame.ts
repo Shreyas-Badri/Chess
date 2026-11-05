@@ -17,10 +17,11 @@ export interface MoveResult {
 export function useChessGame() {
   const chessRef = useRef<Chess>(new Chess());
   const [fen, setFen] = useState<string>(chessRef.current.fen());
+  const [fenHistory, setFenHistory] = useState<string[]>([chessRef.current.fen()]);
+  const [currentPly, setCurrentPly] = useState<number>(0);
   const [history, setHistory] = useState<Move[]>([]);
   const [selectedSquare, setSelectedSquare] = useState<Square | null>(null);
   const [validMoves, setValidMoves] = useState<Move[]>([]);
-  const [lastMove, setLastMove] = useState<{ from: Square; to: Square } | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const [autoFlip, setAutoFlip] = useState<boolean>(true);
   const [orientation, setOrientation] = useState<PlayerColor>('w');
@@ -32,23 +33,38 @@ export function useChessGame() {
     message: '',
   });
 
+  const isViewingHistory = currentPly < history.length;
+  const displayedFen = fenHistory[currentPly] || fen;
+
+  const displayedLastMove = useMemo(() => {
+    if (currentPly === 0) return null;
+    const m = history[currentPly - 1];
+    return m ? { from: m.from, to: m.to } : null;
+  }, [currentPly, history]);
+
   const activeColor: PlayerColor = chessRef.current.turn();
   const isCheck: boolean = chessRef.current.inCheck();
 
-  // Find King square for check warning highlight
+  // Find King square for check warning highlight on displayed position
   const checkSquare: Square | null = useMemo(() => {
-    if (!isCheck) return null;
-    const board = chessRef.current.board();
-    for (let r = 0; r < 8; r++) {
-      for (let c = 0; c < 8; c++) {
-        const piece = board[r][c];
-        if (piece && piece.type === 'k' && piece.color === activeColor) {
-          return piece.square;
+    try {
+      const tempChess = new Chess(displayedFen);
+      if (!tempChess.inCheck()) return null;
+      const turn = tempChess.turn();
+      const board = tempChess.board();
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const piece = board[r][c];
+          if (piece && piece.type === 'k' && piece.color === turn) {
+            return piece.square;
+          }
         }
       }
+    } catch {
+      // fallback
     }
     return null;
-  }, [isCheck, activeColor, fen]);
+  }, [displayedFen]);
 
   // Check game over condition
   const checkGameOverState = useCallback((): GameOverState => {
@@ -118,9 +134,12 @@ export function useChessGame() {
 
         if (!result) return { success: false };
 
-        setFen(chess.fen());
-        setHistory(chess.history({ verbose: true }));
-        setLastMove({ from: result.from, to: result.to });
+        const nextFen = chess.fen();
+        const nextHistory = chess.history({ verbose: true });
+        setFen(nextFen);
+        setHistory(nextHistory);
+        setFenHistory((prev) => [...prev, nextFen]);
+        setCurrentPly(nextHistory.length);
         setSelectedSquare(null);
         setValidMoves([]);
 
@@ -163,6 +182,14 @@ export function useChessGame() {
   const handleSquareClick = useCallback(
     (square: Square): MoveResult => {
       if (gameOver.isOver) return { success: false };
+
+      // If viewing history, clicking snaps back to live board
+      if (isViewingHistory) {
+        setCurrentPly(history.length);
+        setSelectedSquare(null);
+        setValidMoves([]);
+        return { success: false };
+      }
 
       const chess = chessRef.current;
       const pieceOnSquare = chess.get(square);
@@ -304,11 +331,13 @@ export function useChessGame() {
   // Reset Game
   const resetGame = useCallback(() => {
     chessRef.current = new Chess();
-    setFen(chessRef.current.fen());
+    const initialFen = chessRef.current.fen();
+    setFen(initialFen);
+    setFenHistory([initialFen]);
+    setCurrentPly(0);
     setHistory([]);
     setSelectedSquare(null);
     setValidMoves([]);
-    setLastMove(null);
     setPendingPromotion(null);
     setOrientation('w');
     setGameOver({
@@ -318,6 +347,36 @@ export function useChessGame() {
       message: '',
     });
   }, []);
+
+  // Navigation functions for move history time-travel
+  const goToMove = useCallback(
+    (ply: number) => {
+      setCurrentPly(Math.max(0, Math.min(history.length, ply)));
+      setSelectedSquare(null);
+      setValidMoves([]);
+    },
+    [history.length]
+  );
+
+  const goToFirstMove = useCallback(() => {
+    goToMove(0);
+  }, [goToMove]);
+
+  const goToPrevMove = useCallback(() => {
+    setCurrentPly((prev) => Math.max(0, prev - 1));
+    setSelectedSquare(null);
+    setValidMoves([]);
+  }, []);
+
+  const goToNextMove = useCallback(() => {
+    setCurrentPly((prev) => Math.min(history.length, prev + 1));
+    setSelectedSquare(null);
+    setValidMoves([]);
+  }, [history.length]);
+
+  const goToLastMove = useCallback(() => {
+    goToMove(history.length);
+  }, [goToMove, history.length]);
 
   // Captured pieces and material counts
   const capturedPieces = useMemo((): {
@@ -396,14 +455,17 @@ export function useChessGame() {
 
   return {
     chess: chessRef.current,
-    fen,
+    fen: displayedFen,
+    liveFen: fen,
     history,
+    currentPly,
+    isViewingHistory,
     activeColor,
     isCheck,
     checkSquare,
-    selectedSquare,
-    validMoves,
-    lastMove,
+    selectedSquare: isViewingHistory ? null : selectedSquare,
+    validMoves: isViewingHistory ? [] : validMoves,
+    lastMove: displayedLastMove,
     pendingPromotion,
     autoFlip,
     orientation,
@@ -420,5 +482,10 @@ export function useChessGame() {
     agreeDraw,
     handleTimeout,
     resetGame,
+    goToMove,
+    goToFirstMove,
+    goToPrevMove,
+    goToNextMove,
+    goToLastMove,
   };
 }
