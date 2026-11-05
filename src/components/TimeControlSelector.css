@@ -1,0 +1,166 @@
+.tc-modal {
+  background-color: #262421;
+  border: 1px solid #4a453f;
+  border-radius: 8px;
+  padding: 24px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  max-width: 480px;
+  width: 90%;
+  animation: scaleUp 0.15s ease-out;
+  color: #ffffff;
+}
+
+.tc-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.tc-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.tc-close-btn {
+  background: none;
+  border: none;
+  color: #9e9b97;
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.tc-close-btn:hover {
+  color: #ffffff;
+  background-color: #36322d;
+}
+
+/* Category Sections */
+.tc-section {
+  margin-bottom: 16px;
+}
+
+.tc-section-title {
+  font-size: 13px;
+  text-transform: uppercase;
+  color: #9e9b97;
+  font-weight: 700;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+.tc-unlimited-btn {
+  width: 100%;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #3d3934 0%, #2e2b27 100%);
+  border: 2px solid #5a554e;
+  border-radius: 6px;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.tc-unlimited-btn:hover,
+.tc-unlimited-btn.selected {
+  border-color: #81b64c;
+  background: #38342f;
+  box-shadow: 0 0 10px rgba(129, 182, 76, 0.3);
+}
+
+.tc-infinity-icon {
+  font-size: 24px;
+  color: #81b64c;
+  font-weight: 400;
+}
+
+.tc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.tc-preset-btn {
+  background-color: #312e2b;
+  border: 1px solid #45413c;
+  border-radius: 6px;
+  padding: 10px 8px;
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: center;
+}
+
+.tc-preset-btn:hover {
+  background-color: #3b3732;
+  border-color: #6a645d;
+}
+
+.tc-preset-btn.selected {
+  border-color: #81b64c;
+  background-color: #2e3b23;
+  color: #a3d968;
+}
+
+/* Custom time input */
+.tc-custom-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.tc-custom-field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.tc-custom-label {
+  font-size: 11px;
+  color: #9e9b97;
+  font-weight: 600;
+}
+
+.tc-input {
+  background-color: #1a1917;
+  border: 1px solid #45413c;
+  border-radius: 4px;
+  padding: 8px 10px;
+  color: #ffffff;
+  font-size: 14px;
+}
+
+.tc-input:focus {
+  outline: none;
+  border-color: #81b64c;
+}
+
+.tc-apply-custom-btn {
+  background-color: #81b64c;
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  padding: 8px 16px;
+  font-weight: 700;
+  cursor: pointer;
+  align-self: flex-end;
+  height: 38px;
+  transition: background-color 0.15s ease;
+}
+
+.tc-apply-custom-btn:hover {
+  background-color: #92c55d;
+}

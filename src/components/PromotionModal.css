@@ -1,0 +1,101 @@
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  backdrop-filter: blur(2px);
+  animation: fadeIn 0.15s ease-out;
+}
+
+.promotion-modal {
+  background-color: #262421;
+  border: 1px solid #4a453f;
+  border-radius: 8px;
+  padding: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  text-align: center;
+  max-width: 380px;
+  width: 90%;
+  animation: scaleUp 0.15s ease-out;
+}
+
+.promotion-title {
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.promotion-subtitle {
+  color: #9e9b97;
+  font-size: 13px;
+  margin-bottom: 18px;
+}
+
+.promotion-piece-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.promotion-piece-btn {
+  background-color: #312e2b;
+  border: 2px solid #4a453f;
+  border-radius: 6px;
+  padding: 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.promotion-piece-btn:hover,
+.promotion-piece-btn:focus-visible {
+  background-color: #3d3934;
+  border-color: #81b64c;
+  transform: translateY(-2px);
+  outline: none;
+}
+
+.promotion-piece-btn .piece-svg-container {
+  width: 44px;
+  height: 44px;
+}
+
+.promotion-piece-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #d1cfcd;
+}
+
+.promotion-cancel-btn {
+  background: none;
+  border: 1px solid #4a453f;
+  color: #9e9b97;
+  font-size: 13px;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.promotion-cancel-btn:hover {
+  background-color: #312e2b;
+  color: #ffffff;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes scaleUp {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}

@@ -1,0 +1,85 @@
+.gameover-modal {
+  background-color: #262421;
+  border: 1px solid #4a453f;
+  border-radius: 10px;
+  padding: 30px 24px;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.7);
+  max-width: 420px;
+  width: 90%;
+  text-align: center;
+  animation: scaleUp 0.2s ease-out;
+  color: #ffffff;
+}
+
+.gameover-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  margin-bottom: 16px;
+  font-size: 30px;
+}
+
+.gameover-badge.win {
+  background-color: rgba(129, 182, 76, 0.2);
+  color: #81b64c;
+  border: 2px solid #81b64c;
+}
+
+.gameover-badge.draw {
+  background-color: rgba(200, 200, 200, 0.15);
+  color: #d1cfcd;
+  border: 2px solid #6d6a65;
+}
+
+.gameover-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0 0 8px 0;
+}
+
+.gameover-reason {
+  color: #9e9b97;
+  font-size: 14px;
+  margin-bottom: 24px;
+  line-height: 1.4;
+}
+
+.gameover-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.gameover-btn {
+  padding: 12px 20px;
+  border-radius: 6px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s ease;
+  flex: 1;
+}
+
+.gameover-btn.primary {
+  background-color: #81b64c;
+  color: #ffffff;
+}
+
+.gameover-btn.primary:hover {
+  background-color: #92c55d;
+}
+
+.gameover-btn.secondary {
+  background-color: #36322d;
+  color: #d1cfcd;
+  border: 1px solid #4a453f;
+}
+
+.gameover-btn.secondary:hover {
+  background-color: #443f39;
+  color: #ffffff;
+}

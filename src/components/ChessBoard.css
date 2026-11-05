@@ -1,0 +1,186 @@
+/* Chess.com style chessboard styling */
+
+.chessboard-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.chessboard {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  width: min(84vw, 560px);
+  height: min(84vw, 560px);
+  aspect-ratio: 1 / 1;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 5px 25px rgba(0, 0, 0, 0.45);
+  position: relative;
+  transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.square {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+/* Square color themes */
+.square.light {
+  background-color: #ebecd0;
+}
+
+.square.dark {
+  background-color: #739552;
+}
+
+/* Last move highlights */
+.square.last-move.light {
+  background-color: #f5f682;
+}
+
+.square.last-move.dark {
+  background-color: #b9ca43;
+}
+
+/* Selected square highlight */
+.square.selected {
+  background-color: #bbcb2b !important;
+}
+
+/* King check alert */
+.square.in-check::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, rgba(235, 97, 80, 0.95) 0%, rgba(235, 97, 80, 0.6) 45%, rgba(235, 97, 80, 0) 80%);
+  pointer-events: none;
+  animation: pulse-check 1.4s ease-in-out infinite;
+  z-index: 2;
+}
+
+@keyframes pulse-check {
+  0%, 100% { opacity: 0.8; }
+  50% { opacity: 1; }
+}
+
+/* Move hint dot on empty square */
+.move-hint-dot {
+  position: absolute;
+  width: 32%;
+  height: 32%;
+  border-radius: 50%;
+  background-color: rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  z-index: 3;
+  transition: transform 0.15s ease;
+}
+
+.square:hover .move-hint-dot {
+  transform: scale(1.15);
+}
+
+/* Move hint ring for capture */
+.move-hint-capture-ring {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 5px solid rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  z-index: 3;
+  box-sizing: border-box;
+  transition: transform 0.15s ease;
+}
+
+.square:hover .move-hint-capture-ring {
+  transform: scale(1.05);
+}
+
+/* Board coordinate rank & file labels */
+.coord-rank {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.coord-file {
+  position: absolute;
+  bottom: 3px;
+  right: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Coordinate contrast colors */
+.square.light .coord-rank,
+.square.light .coord-file {
+  color: #739552;
+}
+
+.square.dark .coord-rank,
+.square.dark .coord-file {
+  color: #ebecd0;
+}
+
+.square.last-move.light .coord-rank,
+.square.last-move.light .coord-file {
+  color: #739552;
+}
+
+.square.last-move.dark .coord-rank,
+.square.last-move.dark .coord-file {
+  color: #5d7c3b;
+}
+
+/* Chess piece wrapper */
+.piece-wrapper {
+  width: 90%;
+  height: 90%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  z-index: 4;
+  cursor: grab;
+  transition: transform 0.12s ease;
+}
+
+.piece-wrapper:active {
+  cursor: grabbing;
+}
+
+.piece-wrapper.dragging {
+  opacity: 0.35;
+}
+
+.chess-piece-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.25));
+  pointer-events: none;
+}
+
+/* Drag hover effect */
+.square.drag-over {
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.65);
+}

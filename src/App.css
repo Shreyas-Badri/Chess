@@ -1,0 +1,371 @@
+/* App Layout - Chess.com inspired dark theme */
+
+:root {
+  --bg-main: #302e2b;
+  --bg-panel: #262421;
+  --bg-card: #211f1c;
+  --border-subtle: #36322d;
+  --border-focus: #81b64c;
+  --text-primary: #ffffff;
+  --text-secondary: #9e9b97;
+  --color-green: #81b64c;
+  --color-green-hover: #92c55d;
+  --color-red: #e05353;
+}
+
+body, html {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.chess-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+/* Header */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  background-color: var(--bg-panel);
+  border-bottom: 1px solid var(--border-subtle);
+  height: 52px;
+  box-sizing: border-box;
+}
+
+.logo-section {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-icon {
+  width: 28px;
+  height: 28px;
+  background-color: var(--color-green);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 17px;
+}
+
+.app-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  margin: 0;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.header-btn:hover {
+  background-color: #312e2b;
+  color: var(--text-primary);
+  border-color: #4a453f;
+}
+
+.header-btn.tc-btn {
+  color: var(--color-green);
+  border-color: rgba(129, 182, 76, 0.4);
+}
+
+.header-btn.tc-btn:hover {
+  border-color: var(--color-green);
+  background-color: rgba(129, 182, 76, 0.1);
+}
+
+/* Main workspace */
+.game-workspace {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 16px 20px 30px;
+  gap: 24px;
+  max-width: 1200px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Center Board Stage */
+.board-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+/* Board Action Bar */
+.board-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(84vw, 560px);
+  margin-top: 10px;
+  padding: 8px 12px;
+  background-color: var(--bg-panel);
+  border-radius: 6px;
+  border: 1px solid var(--border-subtle);
+  box-sizing: border-box;
+  gap: 8px;
+}
+
+.control-toggle-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggle-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  background-color: #45413c;
+  border-radius: 20px;
+  transition: background-color 0.2s;
+}
+
+.toggle-switch.on {
+  background-color: var(--color-green);
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background-color: #ffffff;
+  border-radius: 50%;
+  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.toggle-switch.on .toggle-knob {
+  transform: translateX(16px);
+}
+
+.toggle-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.board-action-buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.icon-action-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.icon-action-btn:hover {
+  background-color: #38342f;
+  color: var(--text-primary);
+  border-color: #554f47;
+}
+
+/* Side Panel */
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 320px;
+  flex-shrink: 0;
+}
+
+/* Turn Alert Banner */
+.turn-status-banner {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.status-text {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.status-badge-check {
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: var(--color-red);
+  padding: 3px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  animation: pulse-badge 1s infinite alternate;
+}
+
+@keyframes pulse-badge {
+  0% { transform: scale(1); }
+  100% { transform: scale(1.05); }
+}
+
+/* Game Actions Panel (Resign / Draw / New Game) */
+.game-actions-card {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.primary-action-btn {
+  background-color: var(--color-green);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.primary-action-btn:hover {
+  background-color: var(--color-green-hover);
+}
+
+.secondary-actions-row {
+  display: flex;
+  gap: 8px;
+}
+
+.secondary-action-btn {
+  flex: 1;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  border-radius: 6px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.secondary-action-btn:hover {
+  background-color: #312e2b;
+  color: var(--text-primary);
+  border-color: #554f47;
+}
+
+.secondary-action-btn.danger:hover {
+  color: #ff6e6e;
+  border-color: #ff6e6e;
+}
+
+/* Confirm Dialog */
+.confirm-box {
+  background-color: #1a1917;
+  border: 1px solid #4a453f;
+  border-radius: 6px;
+  padding: 12px;
+  text-align: center;
+}
+
+.confirm-text {
+  font-size: 13px;
+  margin-bottom: 10px;
+  color: #d1cfcd;
+}
+
+.confirm-buttons {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.confirm-btn {
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+}
+
+.confirm-btn.yes {
+  background-color: var(--color-red);
+  color: #ffffff;
+}
+
+.confirm-btn.no {
+  background-color: #3b3732;
+  color: #ffffff;
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 900px) {
+  .game-workspace {
+    flex-direction: column;
+    align-items: center;
+    padding: 10px 10px 24px;
+    gap: 16px;
+  }
+
+  .side-panel {
+    width: min(84vw, 560px);
+  }
+}
