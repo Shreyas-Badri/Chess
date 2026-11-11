@@ -3,7 +3,9 @@ import { Chess } from 'chess.js';
 import type { PlayerColor } from '../../types/chess';
 import type {
   AnalysisPreset,
+  EngineLine,
   GameReviewData,
+  MoveClassification,
   MoveInput,
   PositionEvaluation,
   SinglePositionAnalysis,
@@ -26,6 +28,7 @@ import {
   Square as StopIcon,
   RotateCw,
   Sparkles,
+  BookOpen,
 } from 'lucide-react';
 import './GameReview.css';
 
@@ -60,6 +63,9 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
   // Navigation state (ply 0 = starting position, ply 1 = after 1st move, ...)
   const [selectedPly, setSelectedPly] = useState<number>(0);
   const [orientation, setOrientation] = useState<PlayerColor>(playerColor);
+
+  // Selected engine line (for previewing top 3 lines: 0, 1, or 2)
+  const [selectedLineIdx, setSelectedLineIdx] = useState<number | null>(null);
 
   // Single position deep analysis state
   const [isDeepening, setIsDeepening] = useState<boolean>(false);
@@ -107,28 +113,28 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
                 currentEvals.push(latest);
               }
 
+              const emptyStats: Record<MoveClassification, number> = {
+                brilliant: 0,
+                great: 0,
+                best: 0,
+                excellent: 0,
+                good: 0,
+                book: 0,
+                inaccuracy: 0,
+                mistake: 0,
+                blunder: 0,
+                miss: 0,
+              };
+
               return {
                 whiteAccuracy: prev?.whiteAccuracy ?? 100,
                 blackAccuracy: prev?.blackAccuracy ?? 100,
-                whiteStats: prev?.whiteStats ?? {
-                  best: 0,
-                  excellent: 0,
-                  good: 0,
-                  inaccuracy: 0,
-                  mistake: 0,
-                  blunder: 0,
-                },
-                blackStats: prev?.blackStats ?? {
-                  best: 0,
-                  excellent: 0,
-                  good: 0,
-                  inaccuracy: 0,
-                  mistake: 0,
-                  blunder: 0,
-                },
+                whiteStats: prev?.whiteStats ?? { ...emptyStats },
+                blackStats: prev?.blackStats ?? { ...emptyStats },
                 evaluations: currentEvals,
                 initialFen,
                 totalPlies: currentEvals.length,
+                openingName: latest.openingName || prev?.openingName,
               };
             });
           },
@@ -206,9 +212,10 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
   const evalScore = currentEval ? currentEval.playedEval : 0;
   const mate = currentEval ? currentEval.playedMate : null;
 
-  // Clear single-position deep analysis when ply changes
+  // Clear single-position deep analysis and selected line when ply changes
   useEffect(() => {
     setDeepAnalysis(null);
+    setSelectedLineIdx(null);
   }, [selectedPly]);
 
   // Run single position deep analysis (depth 20)
@@ -225,13 +232,30 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
     }
   };
 
+  // Top 3 engine lines to display (either from deep analysis or current evaluation)
+  const topLinesToDisplay: EngineLine[] = useMemo(() => {
+    if (deepAnalysis?.topLines && deepAnalysis.topLines.length > 0) {
+      return deepAnalysis.topLines;
+    }
+    if (currentEval?.topLines && currentEval.topLines.length > 0) {
+      return currentEval.topLines;
+    }
+    return [];
+  }, [deepAnalysis, currentEval]);
+
   // Review arrows for board
   const reviewArrows = useMemo<ReviewArrow[]>(() => {
     if (!currentEval && !deepAnalysis) return [];
     const arrows: ReviewArrow[] = [];
 
-    // Engine best move (Green)
-    const bestMoveUci = deepAnalysis?.bestMoveUci || currentEval?.bestMoveUci;
+    // Engine recommended move
+    let bestMoveUci = deepAnalysis?.bestMoveUci || currentEval?.bestMoveUci;
+
+    // If user clicked a specific recommended line (1, 2, or 3)
+    if (selectedLineIdx !== null && topLinesToDisplay[selectedLineIdx]) {
+      bestMoveUci = topLinesToDisplay[selectedLineIdx].uci;
+    }
+
     if (bestMoveUci && bestMoveUci.length >= 4) {
       arrows.push({
         from: bestMoveUci.slice(0, 2) as any,
@@ -241,15 +265,17 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
       });
     }
 
-    // Played move (if blunder/mistake/inaccuracy)
+    // Played move (if blunder/mistake/inaccuracy/miss)
     if (
       currentEval &&
-      ['blunder', 'mistake', 'inaccuracy'].includes(currentEval.classification) &&
+      ['blunder', 'mistake', 'inaccuracy', 'miss'].includes(currentEval.classification) &&
       currentEval.uci.toLowerCase() !== bestMoveUci?.toLowerCase()
     ) {
       const color =
         currentEval.classification === 'blunder'
           ? '#ef4444'
+          : currentEval.classification === 'miss'
+          ? '#b33430'
           : currentEval.classification === 'mistake'
           ? '#f97316'
           : '#eab308';
@@ -262,7 +288,7 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
     }
 
     return arrows;
-  }, [currentEval, deepAnalysis]);
+  }, [currentEval, deepAnalysis, selectedLineIdx, topLinesToDisplay]);
 
   // Review square highlights
   const reviewHighlights = useMemo<ReviewHighlight[]>(() => {
@@ -270,10 +296,14 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
     const colorClass =
       currentEval.classification === 'blunder'
         ? 'rgba(239, 68, 68, 0.35)'
+        : currentEval.classification === 'miss'
+        ? 'rgba(179, 52, 48, 0.35)'
         : currentEval.classification === 'mistake'
         ? 'rgba(249, 115, 22, 0.35)'
         : currentEval.classification === 'inaccuracy'
         ? 'rgba(234, 179, 8, 0.35)'
+        : currentEval.classification === 'book'
+        ? 'rgba(168, 139, 100, 0.3)'
         : 'rgba(34, 197, 94, 0.3)';
 
     return [
@@ -292,6 +322,9 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
   // Calculate progress percentage
   const progressPercent =
     progress.total > 0 ? Math.round((progress.current / progress.total) * 100) : 0;
+
+  // Active opening name to show
+  const activeOpening = currentEval?.openingName || reviewData?.openingName;
 
   return (
     <div className="game-review-container">
@@ -463,8 +496,16 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
           )}
         </div>
 
-        {/* Right Section: Accuracy Card + Current Move Details + Move Review List */}
+        {/* Right Section: Accuracy Card + Current Move Details + Top 3 Lines + Move Review List */}
         <div className="review-panel">
+          {/* Recognized Opening Banner */}
+          {activeOpening && (
+            <div className="opening-banner">
+              <BookOpen size={16} />
+              <span>Opening: {activeOpening}</span>
+            </div>
+          )}
+
           {/* Accuracy Overview Card */}
           <div className="accuracy-overview-card">
             <div className="accuracy-scores-row">
@@ -496,25 +537,35 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
               <div className="classification-counts-grid">
                 {(
                   [
+                    'brilliant',
+                    'great',
                     'best',
                     'excellent',
                     'good',
+                    'book',
                     'inaccuracy',
                     'mistake',
                     'blunder',
                   ] as const
-                ).map((c) => (
-                  <div key={c} className="stat-chip">
-                    <span className="stat-chip-label">
-                      {getClassificationIcon(c)}
-                      <span style={{ textTransform: 'capitalize' }}>{c}</span>
-                    </span>
-                    <span className="stat-chip-counts">
-                      <span className="white-count">{reviewData.whiteStats[c] || 0}</span>
-                      <span className="black-count">{reviewData.blackStats[c] || 0}</span>
-                    </span>
-                  </div>
-                ))}
+                ).map((c) => {
+                  const wCount = reviewData.whiteStats[c] || 0;
+                  const bCount = reviewData.blackStats[c] || 0;
+                  if (wCount === 0 && bCount === 0 && ['brilliant', 'great'].includes(c)) {
+                    return null;
+                  }
+                  return (
+                    <div key={c} className="stat-chip">
+                      <span className="stat-chip-label">
+                        {getClassificationIcon(c)}
+                        <span style={{ textTransform: 'capitalize' }}>{c}</span>
+                      </span>
+                      <span className="stat-chip-counts">
+                        <span className="white-count">{wCount}</span>
+                        <span className="black-count">{bCount}</span>
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -543,7 +594,9 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
                     {getClassificationBadge(currentEval.classification)}
                   </div>
 
-                  {currentEval.centipawnLoss > 0 ? (
+                  {currentEval.classification === 'book' ? (
+                    <span className="eval-diff-pill neutral">Book Move</span>
+                  ) : currentEval.centipawnLoss > 0 ? (
                     <span className="eval-diff-pill loss">
                       -{(currentEval.centipawnLoss / 100).toFixed(1)} pawns
                     </span>
@@ -552,9 +605,10 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
                   )}
                 </div>
 
-                {/* Best Move Suggestion */}
+                {/* Best Move Suggestion (if move wasn't best or book) */}
                 {currentEval.bestMoveSan &&
-                  currentEval.san !== currentEval.bestMoveSan && (
+                  currentEval.san !== currentEval.bestMoveSan &&
+                  currentEval.classification !== 'book' && (
                     <div className="best-move-suggestion-box">
                       <span className="best-move-label">Engine Best Move:</span>
                       <span className="best-move-val">
@@ -567,6 +621,50 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
 
                 {/* Human-readable explanation */}
                 <p className="move-explanation-text">{currentEval.explanation}</p>
+
+                {/* Top 3 Stockfish Recommended Lines (MultiPV 3) */}
+                {topLinesToDisplay.length > 0 && (
+                  <div className="top-lines-section">
+                    <div className="top-lines-header">
+                      <span className="top-lines-title">Top 3 Engine Lines</span>
+                      <span className="top-lines-depth">Depth {deepAnalysis?.depth || (preset === 'quick' ? 10 : preset === 'standard' ? 14 : 18)}</span>
+                    </div>
+                    <div className="top-lines-list">
+                      {topLinesToDisplay.slice(0, 3).map((line, idx) => {
+                        const evalText =
+                          line.mate !== null
+                            ? `M${Math.abs(line.mate)}`
+                            : `${line.evalScore > 0 ? '+' : ''}${(line.evalScore / 100).toFixed(1)}`;
+                        const isLineSelected = selectedLineIdx === idx;
+                        return (
+                          <div
+                            key={`line-${line.rank}-${line.uci}`}
+                            className={`engine-line-item ${isLineSelected ? 'selected' : ''}`}
+                            onClick={() =>
+                              setSelectedLineIdx((prev) => (prev === idx ? null : idx))
+                            }
+                            title="Click to highlight this line on the board"
+                          >
+                            <span className="line-rank">{idx + 1}</span>
+                            <span className="line-move-san">{line.san}</span>
+                            <span
+                              className={`line-eval ${
+                                line.evalScore >= 0 ? 'white-lead' : 'black-lead'
+                              }`}
+                            >
+                              {evalText}
+                            </span>
+                            <span className="line-pv-preview">
+                              {line.pvSan && line.pvSan.length > 1
+                                ? line.pvSan.slice(1, 6).join(' ')
+                                : ''}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {/* Deepen Analysis (Depth 20) */}
                 <div className="deepen-analysis-row">
@@ -587,7 +685,7 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
                   {deepAnalysis && (
                     <span className="deep-pv-preview">
                       Depth {deepAnalysis.depth}:{' '}
-                      {deepAnalysis.pvSan.slice(0, 3).join(' ')}
+                      {deepAnalysis.pvSan.slice(0, 4).join(' ')}
                     </span>
                   )}
                 </div>

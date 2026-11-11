@@ -1,4 +1,4 @@
-import type { RawEngineEval } from '../types/review.ts';
+import type { EngineLine, RawEngineEval } from '../types/review.ts';
 
 export interface StockfishEngine {
   init(): Promise<void>;
@@ -13,6 +13,7 @@ export interface StockfishEngine {
 
 export interface ParsedUciInfo {
   depth?: number;
+  multipv?: number;
   cp?: number;
   mate?: number | null;
   pv: string[];
@@ -20,7 +21,7 @@ export interface ParsedUciInfo {
 
 /**
  * Parses a UCI 'info' line from Stockfish.
- * Extracts depth, score (cp or mate), and principal variation (pv).
+ * Extracts depth, multipv rank, score (cp or mate), and principal variation (pv).
  */
 export function parseUciInfoLine(line: string): ParsedUciInfo | null {
   const trimmed = line.trim();
@@ -30,6 +31,7 @@ export function parseUciInfoLine(line: string): ParsedUciInfo | null {
 
   const tokens = trimmed.split(/\s+/);
   let depth: number | undefined;
+  let multipv: number = 1;
   let cp: number | undefined;
   let mate: number | null = null;
   const pv: string[] = [];
@@ -38,6 +40,9 @@ export function parseUciInfoLine(line: string): ParsedUciInfo | null {
     const token = tokens[i];
     if (token === 'depth' && i + 1 < tokens.length) {
       depth = parseInt(tokens[i + 1], 10);
+      i++;
+    } else if (token === 'multipv' && i + 1 < tokens.length) {
+      multipv = parseInt(tokens[i + 1], 10);
       i++;
     } else if (token === 'score' && i + 2 < tokens.length) {
       const scoreType = tokens[i + 1];
@@ -65,7 +70,7 @@ export function parseUciInfoLine(line: string): ParsedUciInfo | null {
     }
   }
 
-  return { depth, cp, mate, pv };
+  return { depth, multipv, cp, mate, pv };
 }
 
 /**
@@ -140,6 +145,7 @@ interface PendingEvalRequest {
   lastCp: number;
   lastMate: number | null;
   lastPv: string[];
+  lines: Map<number, { cp: number; mate: number | null; pv: string[] }>;
 }
 
 export class BrowserStockfishEngine implements StockfishEngine {
@@ -185,6 +191,8 @@ export class BrowserStockfishEngine implements StockfishEngine {
 
           if (line === 'uciok') {
             uciOkReceived = true;
+            // Enable MultiPV 3 for top 3 engine lines
+            this.worker?.postMessage('setoption name MultiPV value 3');
             this.worker?.postMessage('isready');
           } else if (line === 'readyok' && uciOkReceived) {
             clearTimeout(initTimeout);
@@ -223,12 +231,27 @@ export class BrowserStockfishEngine implements StockfishEngine {
 
       const info = parseUciInfoLine(line);
       if (info) {
+        const rank = info.multipv || 1;
+        if (!this.currentEval.lines.has(rank)) {
+          this.currentEval.lines.set(rank, { cp: 0, mate: null, pv: [] });
+        }
+        const entry = this.currentEval.lines.get(rank)!;
         if (info.cp !== undefined) {
-          this.currentEval.lastCp = info.cp;
-          this.currentEval.lastMate = info.mate ?? null;
+          entry.cp = info.cp;
+          entry.mate = info.mate ?? null;
         }
         if (info.pv.length > 0) {
-          this.currentEval.lastPv = info.pv;
+          entry.pv = info.pv;
+        }
+
+        if (rank === 1) {
+          if (info.cp !== undefined) {
+            this.currentEval.lastCp = info.cp;
+            this.currentEval.lastMate = info.mate ?? null;
+          }
+          if (info.pv.length > 0) {
+            this.currentEval.lastPv = info.pv;
+          }
         }
       }
 
@@ -238,14 +261,35 @@ export class BrowserStockfishEngine implements StockfishEngine {
           clearTimeout(this.currentEval.timeoutId);
         }
 
-        const { sideToMove, lastCp, lastMate, lastPv, resolve } = this.currentEval;
+        const { sideToMove, lastCp, lastMate, lastPv, lines, resolve } = this.currentEval;
         const normalized = normalizeEvalToWhite(sideToMove, lastCp, lastMate);
+
+        // Build topLines array
+        const topLines: EngineLine[] = [];
+        const sortedRanks = Array.from(lines.keys()).sort((a, b) => a - b);
+        for (const rank of sortedRanks) {
+          const l = lines.get(rank)!;
+          const norm = normalizeEvalToWhite(sideToMove, l.cp, l.mate);
+          const uci = l.pv[0] || '';
+          if (uci) {
+            topLines.push({
+              rank,
+              uci,
+              san: uci,
+              evalScore: norm.evalScore,
+              mate: norm.mate,
+              pv: l.pv,
+              pvSan: [],
+            });
+          }
+        }
 
         const result: RawEngineEval = {
           evalScore: normalized.evalScore,
           mate: normalized.mate,
           bestMoveUci: bestMove.bestMoveUci || (lastPv[0] || ''),
           pv: lastPv,
+          topLines,
         };
 
         this.currentEval = null;
@@ -289,6 +333,7 @@ export class BrowserStockfishEngine implements StockfishEngine {
                     mate: normalized.mate,
                     bestMoveUci: lastPv[0] || '',
                     pv: lastPv,
+                    topLines: [],
                   });
                   this.processNextInQueue();
                 }
@@ -305,6 +350,7 @@ export class BrowserStockfishEngine implements StockfishEngine {
             lastCp: 0,
             lastMate: null,
             lastPv: [],
+            lines: new Map(),
           };
 
           this.worker.postMessage(`position fen ${fen}`);

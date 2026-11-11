@@ -1,5 +1,26 @@
-export type MoveClassification = 'best' | 'excellent' | 'good' | 'inaccuracy' | 'mistake' | 'blunder';
+export type MoveClassification =
+  | 'brilliant'
+  | 'great'
+  | 'best'
+  | 'excellent'
+  | 'good'
+  | 'book'
+  | 'inaccuracy'
+  | 'mistake'
+  | 'blunder'
+  | 'miss';
+
 export type AnalysisPreset = 'quick' | 'standard' | 'deep';
+
+export interface EngineLine {
+  rank: number;
+  uci: string;
+  san: string;
+  evalScore: number; // in centipawns from White's perspective (+ = White advantage)
+  mate: number | null; // e.g. +2 (White mates in 2) or -3 (Black mates in 3)
+  pv: string[]; // UCI moves
+  pvSan: string[]; // SAN moves
+}
 
 export interface PositionEvaluation {
   ply: number;
@@ -22,6 +43,8 @@ export interface PositionEvaluation {
   classification: MoveClassification;
   explanation: string;
   pv: string[]; // line of engine moves
+  topLines?: EngineLine[]; // 3 recommended lines from Stockfish
+  openingName?: string; // Recognized opening if in book
 }
 
 export interface GameReviewData {
@@ -32,6 +55,7 @@ export interface GameReviewData {
   evaluations: PositionEvaluation[];
   initialFen: string;
   totalPlies: number;
+  openingName?: string;
 }
 
 export interface RawEngineEval {
@@ -40,6 +64,7 @@ export interface RawEngineEval {
   bestMoveUci: string;
   pv: string[];
   depth?: number;
+  topLines?: EngineLine[];
 }
 
 export interface SinglePositionAnalysis {
@@ -51,6 +76,7 @@ export interface SinglePositionAnalysis {
   bestMoveSan: string;
   pv: string[];
   pvSan: string[];
+  topLines?: EngineLine[];
 }
 
 export interface MoveInput {

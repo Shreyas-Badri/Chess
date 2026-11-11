@@ -63,7 +63,7 @@ export const EvalBar: React.FC<EvalBarProps> = ({
             isWhiteBottom ? 'orient-white' : 'orient-black'
           }`}
         >
-          {scoreText}
+          <span>{scoreText}</span>
         </div>
       </div>
     </div>

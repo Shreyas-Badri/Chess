@@ -1,13 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import type { PositionEvaluation, MoveClassification } from '../../types/review';
-import {
-  Sparkles,
-  Check,
-  ThumbsUp,
-  AlertTriangle,
-  HelpCircle,
-  XCircle,
-} from 'lucide-react';
+import { ThumbsUp, Check, BookOpen } from 'lucide-react';
 import './GameReview.css';
 
 interface MoveReviewListProps {
@@ -16,20 +9,53 @@ interface MoveReviewListProps {
   onSelectPly: (ply: number) => void;
 }
 
+/**
+ * Returns the colourful circular emblem for each move classification:
+ * - Brilliant: '!!' (cyan circle)
+ * - Great: '!' (blue circle)
+ * - Best: '★' (green circle with star)
+ * - Excellent: '👍' (green circle with thumbs up)
+ * - Good: '✓' (olive/light-green circle with check mark)
+ * - Book: '📖' (tan/brown circle with book)
+ * - Inaccuracy: '?!' (yellow circle with ?!)
+ * - Mistake: '?' (orange circle with ?)
+ * - Blunder: '??' (red circle with ??)
+ * - Miss: '✕' (crimson circle with X)
+ */
 export const getClassificationIcon = (classification: MoveClassification) => {
   switch (classification) {
+    case 'brilliant':
+      return <span className="symbol-circle brilliant" title="Brilliant (!!)">!!</span>;
+    case 'great':
+      return <span className="symbol-circle great" title="Great (!)">!</span>;
     case 'best':
-      return <Sparkles size={13} className="class-icon best" />;
+      return <span className="symbol-circle best" title="Best Move (★)">★</span>;
     case 'excellent':
-      return <Check size={13} className="class-icon excellent" />;
+      return (
+        <span className="symbol-circle excellent" title="Excellent (👍)">
+          <ThumbsUp size={10} strokeWidth={2.5} />
+        </span>
+      );
     case 'good':
-      return <ThumbsUp size={13} className="class-icon good" />;
+      return (
+        <span className="symbol-circle good" title="Good (✓)">
+          <Check size={11} strokeWidth={3} />
+        </span>
+      );
+    case 'book':
+      return (
+        <span className="symbol-circle book" title="Book Move (📖)">
+          <BookOpen size={10} strokeWidth={2.5} />
+        </span>
+      );
     case 'inaccuracy':
-      return <AlertTriangle size={13} className="class-icon inaccuracy" />;
+      return <span className="symbol-circle inaccuracy" title="Inaccuracy (?!)">?!</span>;
     case 'mistake':
-      return <HelpCircle size={13} className="class-icon mistake" />;
+      return <span className="symbol-circle mistake" title="Mistake (?)">?</span>;
     case 'blunder':
-      return <XCircle size={13} className="class-icon blunder" />;
+      return <span className="symbol-circle blunder" title="Blunder (??)">??</span>;
+    case 'miss':
+      return <span className="symbol-circle miss" title="Missed Win (✕)">✕</span>;
     default:
       return null;
   }
@@ -37,18 +63,22 @@ export const getClassificationIcon = (classification: MoveClassification) => {
 
 export const getClassificationBadge = (classification: MoveClassification) => {
   const labels: Record<MoveClassification, string> = {
+    brilliant: 'Brilliant',
+    great: 'Great Move',
     best: 'Best',
     excellent: 'Excellent',
     good: 'Good',
+    book: 'Book Move',
     inaccuracy: 'Inaccuracy',
     mistake: 'Mistake',
     blunder: 'Blunder',
+    miss: 'Missed Win',
   };
 
   return (
     <span className={`classification-badge ${classification}`}>
       {getClassificationIcon(classification)}
-      <span>{labels[classification]}</span>
+      <span className="badge-text">{labels[classification]}</span>
     </span>
   );
 };
@@ -101,46 +131,46 @@ export const MoveReviewList: React.FC<MoveReviewListProps> = ({
   };
 
   return (
-    <div className="move-review-list-container">
-      <div className="move-review-list-header">
-        <span className="col-turn">#</span>
-        <span className="col-move">White Move</span>
-        <span className="col-move">Black Move</span>
+    <div className="move-review-card">
+      <div className="move-table-header">
+        <span className="col-num">#</span>
+        <span className="col-player">White</span>
+        <span className="col-player">Black</span>
       </div>
 
-      <div className="move-review-list-scroll">
+      <div className="move-table-scroll">
         {/* Starting position row */}
         <button
           type="button"
-          ref={currentPly === -1 || currentPly === 0 ? activeItemRef : null}
-          className={`startpos-row ${currentPly === 0 ? 'active' : ''}`}
+          ref={currentPly === 0 ? activeItemRef : null}
+          className={`startpos-btn ${currentPly === 0 ? 'active' : ''}`}
           onClick={() => onSelectPly(0)}
         >
           <span>Start Position</span>
         </button>
 
         {rows.map((row) => (
-          <div key={`turn-${row.turnNumber}`} className="move-review-row">
-            <span className="turn-number">{row.turnNumber}.</span>
+          <div key={`turn-${row.turnNumber}`} className="move-table-row">
+            <span className="row-turn-num">{row.turnNumber}.</span>
 
             {/* White Move Cell */}
             {row.white && row.whitePly !== undefined ? (
               <button
                 type="button"
                 ref={currentPly === row.whitePly + 1 ? activeItemRef : null}
-                className={`move-cell white ${currentPly === row.whitePly + 1 ? 'active' : ''} ${
-                  row.white.classification
-                }`}
+                className={`cell-move-btn ${currentPly === row.whitePly + 1 ? 'active' : ''}`}
                 onClick={() => onSelectPly(row.whitePly! + 1)}
               >
-                <span className="move-san">{row.white.san}</span>
-                <span className="move-badge">{getClassificationIcon(row.white.classification)}</span>
-                <span className="move-eval">
-                  {formatScore(row.white.playedEval, row.white.playedMate)}
-                </span>
+                <span className="cell-san">{row.white.san}</span>
+                <div className="cell-right">
+                  {getClassificationIcon(row.white.classification)}
+                  <span className="cell-eval">
+                    {formatScore(row.white.playedEval, row.white.playedMate)}
+                  </span>
+                </div>
               </button>
             ) : (
-              <div className="move-cell-empty" />
+              <div className="cell-empty" />
             )}
 
             {/* Black Move Cell */}
@@ -148,19 +178,19 @@ export const MoveReviewList: React.FC<MoveReviewListProps> = ({
               <button
                 type="button"
                 ref={currentPly === row.blackPly + 1 ? activeItemRef : null}
-                className={`move-cell black ${currentPly === row.blackPly + 1 ? 'active' : ''} ${
-                  row.black.classification
-                }`}
+                className={`cell-move-btn ${currentPly === row.blackPly + 1 ? 'active' : ''}`}
                 onClick={() => onSelectPly(row.blackPly! + 1)}
               >
-                <span className="move-san">{row.black.san}</span>
-                <span className="move-badge">{getClassificationIcon(row.black.classification)}</span>
-                <span className="move-eval">
-                  {formatScore(row.black.playedEval, row.black.playedMate)}
-                </span>
+                <span className="cell-san">{row.black.san}</span>
+                <div className="cell-right">
+                  {getClassificationIcon(row.black.classification)}
+                  <span className="cell-eval">
+                    {formatScore(row.black.playedEval, row.black.playedMate)}
+                  </span>
+                </div>
               </button>
             ) : (
-              <div className="move-cell-empty" />
+              <div className="cell-empty" />
             )}
           </div>
         ))}

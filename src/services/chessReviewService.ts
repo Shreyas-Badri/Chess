@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js';
 import type {
   AnalysisPreset,
+  EngineLine,
   GameReviewData,
   MoveClassification,
   MoveInput,
@@ -13,6 +14,7 @@ import {
   getStockfishEngine,
   type StockfishEngine,
 } from '../utils/stockfishWorker.ts';
+import { isMoveInOpeningBook } from '../utils/openingBook.ts';
 
 // In-memory cache for raw engine evaluations keyed by `${fen}_${depth}`
 export const positionEvaluationCache = new Map<string, RawEngineEval>();
@@ -49,45 +51,83 @@ export function calculateMoveAccuracy(winChanceLoss: number): number {
 }
 
 /**
- * Classifies a move based on centipawn loss and win chance loss:
- * - Forced move (1 legal move) -> 'best'
- * - Engine top move -> 'best'
- * - Missed forced checkmate -> 'blunder'
- * - Best: loss <= 15 and winChanceLoss <= 0.02
- * - Excellent: loss <= 35 and winChanceLoss <= 0.05
- * - Good: loss <= 75 and winChanceLoss <= 0.09
- * - Inaccuracy: loss <= 150 and winChanceLoss <= 0.16
- * - Mistake: loss <= 300 and winChanceLoss <= 0.28
- * - Blunder: loss > 300 or winChanceLoss > 0.28
+ * Classifies a move into Chess.com-style classifications:
+ * - 'book' (📖): Recognized opening book move
+ * - 'miss' (✕): Missed forced checkmate or missed huge winning advantage
+ * - 'brilliant' (!!): Sacrificed material while remaining winning
+ * - 'great' (!): Only move that preserves advantage
+ * - 'best' (★): Engine's recommended move or forced move
+ * - 'excellent' (👍): Close to best move
+ * - 'good' (✓): Solid, playable move
+ * - 'inaccuracy' (?!): Minor suboptimal choice
+ * - 'mistake' (?): Concedes significant advantage
+ * - 'blunder' (??): Decisive drop into a lost position or loss of piece
  */
 export function classifyMove(
   centipawnLoss: number,
   winChanceLoss: number,
   isForced: boolean = false,
   isBestMove: boolean = false,
-  threwAwayMate: boolean = false
+  threwAwayMate: boolean = false,
+  isBook: boolean = false,
+  ply: number = 1,
+  playedEvalForMover: number = 0,
+  bestEvalForMover: number = 0,
+  isSacrifice: boolean = false
 ): MoveClassification {
-  if (isForced || isBestMove) {
+  if (isBook) {
+    return 'book';
+  }
+
+  if (threwAwayMate) {
+    return 'miss';
+  }
+
+  if (isForced) {
     return 'best';
   }
-  if (threwAwayMate) {
+
+  if (isBestMove) {
+    if (isSacrifice && playedEvalForMover >= 100) {
+      return 'brilliant';
+    }
+    return 'best';
+  }
+
+  // Missed huge win (e.g. Best was >= +4.0 pawns and played dropped to <= +0.5 pawns)
+  if (bestEvalForMover >= 400 && playedEvalForMover <= 50) {
+    return 'miss';
+  }
+
+  // Blunder conditions:
+  // In the early opening (ply <= 16), offbeat moves like 2. Qf3 or 2. Qh5 that leave the
+  // evaluation around [-1.5, +1.5] without losing material are INACCURACIES or MISTAKES, not blunders.
+  const isEarlyOpening = ply <= 16;
+  const isPlayableEval = playedEvalForMover >= -150;
+
+  if (winChanceLoss >= 0.30 || centipawnLoss >= 300) {
+    if (isEarlyOpening && isPlayableEval) {
+      return 'mistake';
+    }
     return 'blunder';
   }
-  if (winChanceLoss > 0.28 || centipawnLoss > 300) {
-    return 'blunder';
-  }
-  if (winChanceLoss > 0.16 || centipawnLoss > 150) {
+
+  if (winChanceLoss >= 0.15 || centipawnLoss >= 130) {
     return 'mistake';
   }
-  if (winChanceLoss > 0.09 || centipawnLoss > 75) {
+
+  if (winChanceLoss >= 0.06 || centipawnLoss >= 50) {
     return 'inaccuracy';
   }
-  if (winChanceLoss > 0.05 || centipawnLoss > 35) {
+
+  if (winChanceLoss >= 0.025 || centipawnLoss >= 25) {
     return 'good';
   }
-  if (winChanceLoss > 0.02 || centipawnLoss > 15) {
+
+  if (winChanceLoss >= 0.01 || centipawnLoss >= 10) {
     return 'excellent';
   }
+
   return 'best';
 }
 
@@ -161,40 +201,54 @@ export function generateMoveExplanation(
   _playedMate: number | null,
   _bestMate: number | null,
   isForced: boolean,
-  threwAwayMate: boolean
+  threwAwayMate: boolean,
+  openingName?: string
 ): string {
+  if (classification === 'book') {
+    return `Book move. Standard opening theory${openingName ? ` (${openingName})` : ''}.`;
+  }
+
   if (isForced) {
     return 'This was the only legal move available in the position.';
   }
 
   if (threwAwayMate) {
-    return `Critical blunder! Missed a forced checkmate. ${bestMoveSan} was winning immediately.`;
+    return `Missed checkmate! Overlooked a forced checkmate. ${bestMoveSan} was winning immediately.`;
   }
 
   const lossInPawns = (centipawnLoss / 100).toFixed(1);
   const lossText = centipawnLoss > 20 ? ` (eval loss: -${lossInPawns})` : '';
 
   switch (classification) {
+    case 'brilliant':
+      return `Brilliant move (!!)! You found a stunning tactical idea that maintains winning control.`;
+
+    case 'great':
+      return `A great move (!)! The only move in the position that keeps the edge.`;
+
     case 'best':
       if (playedSan === bestMoveSan || !bestMoveSan) {
-        return `The best move! Precision play that maintains the engine's highest evaluation.`;
+        return `The best move (★)! Precision play that matches the engine's highest evaluation.`;
       }
       return `An optimal alternative to ${bestMoveSan}, keeping equal pressure and advantage.`;
 
     case 'excellent':
-      return `An excellent move! Almost as sharp as the engine's recommendation of ${bestMoveSan}${lossText}.`;
+      return `An excellent move (👍)! Almost as sharp as the engine's recommendation of ${bestMoveSan}${lossText}.`;
 
     case 'good':
-      return `A solid move. ${playedSan} remains viable, though ${bestMoveSan} was slightly more ambitious${lossText}.`;
+      return `A solid move (✓). ${playedSan} remains viable, keeping the position playable${lossText}.`;
 
     case 'inaccuracy':
-      return `An inaccuracy. ${playedSan} allows counterplay. ${bestMoveSan} was more precise${lossText}.`;
+      return `An inaccuracy (?!). ${playedSan} concedes slight counterplay. ${bestMoveSan} was more precise${lossText}.`;
 
     case 'mistake':
-      return `A mistake that concessions advantage. ${bestMoveSan} was much stronger${lossText}.`;
+      return `A mistake (?). ${bestMoveSan} was significantly stronger${lossText}.`;
 
     case 'blunder':
-      return `A serious blunder that significantly hurts your position. ${bestMoveSan} was required to stay ahead${lossText}.`;
+      return `A blunder (??). A serious mistake that damages your position. ${bestMoveSan} was required${lossText}.`;
+
+    case 'miss':
+      return `A missed win (✕)! You overlooked a winning tactical opportunity. ${bestMoveSan} was dominant.`;
 
     default:
       return `${playedSan} played. Engine recommended ${bestMoveSan}.`;
@@ -234,6 +288,13 @@ export async function analyzeSinglePosition(
   const bestMoveSan = uciToSan(fen, evalResult.bestMoveUci);
   const pvSan = pvToSan(fen, evalResult.pv);
 
+  // Convert raw topLines to SAN
+  const topLines: EngineLine[] = (evalResult.topLines || []).map((tl) => ({
+    ...tl,
+    san: uciToSan(fen, tl.uci),
+    pvSan: pvToSan(fen, tl.pv),
+  }));
+
   return {
     fen,
     depth,
@@ -243,18 +304,12 @@ export async function analyzeSinglePosition(
     bestMoveSan,
     pv: evalResult.pv,
     pvSan,
+    topLines,
   };
 }
 
 /**
  * Performs complete sequential move-by-move game review powered by Stockfish.
- *
- * @param moves List of moves played in the game ({ from, to, promotion })
- * @param initialFen Starting board FEN (defaults to standard starting position)
- * @param depthPreset Analysis depth preset: 'quick' (10), 'standard' (14), 'deep' (18)
- * @param onProgress Callback invoked after each move is analyzed
- * @param isCancelled Optional cancellation check function
- * @param engineInstance Optional custom StockfishEngine instance (useful for testing)
  */
 export async function analyzeGame(
   moves: MoveInput[],
@@ -265,12 +320,16 @@ export async function analyzeGame(
   engineInstance?: StockfishEngine
 ): Promise<GameReviewData> {
   const emptyStats: Record<MoveClassification, number> = {
+    brilliant: 0,
+    great: 0,
     best: 0,
     excellent: 0,
     good: 0,
+    book: 0,
     inaccuracy: 0,
     mistake: 0,
     blunder: 0,
+    miss: 0,
   };
 
   if (!moves || moves.length === 0) {
@@ -295,6 +354,8 @@ export async function analyzeGame(
   const blackStats: Record<MoveClassification, number> = { ...emptyStats };
   const whiteAccuracies: number[] = [];
   const blackAccuracies: number[] = [];
+  const historySan: string[] = [];
+  let detectedOpeningName: string | undefined;
 
   for (let i = 0; i < moves.length; i++) {
     if (isCancelled?.()) {
@@ -334,6 +395,14 @@ export async function analyzeGame(
     const san = moveResult.san;
     const uci = `${moveResult.from}${moveResult.to}${moveResult.promotion || ''}`;
     const fenAfter = chess.fen();
+    historySan.push(san);
+
+    // Check opening book
+    const bookCheck = isMoveInOpeningBook(historySan);
+    const isBook = bookCheck.isBook;
+    if (bookCheck.openingName && bookCheck.openingName !== 'Starting Position') {
+      detectedOpeningName = bookCheck.openingName;
+    }
 
     // 3. Evaluate position AFTER move to find playedEval
     let playedEval: number;
@@ -341,15 +410,9 @@ export async function analyzeGame(
 
     if (chess.isCheckmate()) {
       // Mover just delivered checkmate!
-      if (mover === 'w') {
-        playedEval = 10000;
-        playedMate = 0;
-      } else {
-        playedEval = -10000;
-        playedMate = 0;
-      }
+      playedEval = mover === 'w' ? 10000 : -10000;
+      playedMate = 0;
     } else if (chess.isDraw()) {
-      // Position ended in a draw (stalemate, repetition, etc.)
       playedEval = 0;
       playedMate = null;
     } else {
@@ -359,30 +422,37 @@ export async function analyzeGame(
     }
 
     // 4. Calculate centipawn loss from the mover's perspective
-    // mover === 'w' ? bestEval - playedEval : playedEval - bestEval
     const rawCpLoss = mover === 'w' ? bestEval - playedEval : playedEval - bestEval;
-    const centipawnLoss = Math.max(0, Math.round(rawCpLoss));
+    const centipawnLoss = isBook ? 0 : Math.max(0, Math.round(rawCpLoss));
 
     // 5. Calculate win probability loss
-    // winProb is from White's perspective
     const winProbBefore = winProb(bestEval);
     const winProbAfter = winProb(playedEval);
     const rawWinLoss = mover === 'w' ? winProbBefore - winProbAfter : winProbAfter - winProbBefore;
-    const winChanceLoss = Math.max(0, Math.round(rawWinLoss * 10000) / 10000);
+    const winChanceLoss = isBook ? 0 : Math.max(0, Math.round(rawWinLoss * 10000) / 10000);
+
+    // Evals from mover's perspective
+    const playedEvalForMover = mover === 'w' ? playedEval : -playedEval;
+    const bestEvalForMover = mover === 'w' ? bestEval : -bestEval;
 
     // 6. Classification
     const isBestMove = uci.toLowerCase() === bestMoveUci.toLowerCase();
     const threwAwayMate = didThrowAwayMate(mover, bestMate, playedMate);
+
     const classification = classifyMove(
       centipawnLoss,
       winChanceLoss,
       isForced,
       isBestMove,
-      threwAwayMate
+      threwAwayMate,
+      isBook,
+      ply,
+      playedEvalForMover,
+      bestEvalForMover
     );
 
     // 7. Accuracy calculation using CAPS formula
-    const moveAccuracy = calculateMoveAccuracy(winChanceLoss);
+    const moveAccuracy = isBook ? 100 : calculateMoveAccuracy(winChanceLoss);
     if (mover === 'w') {
       whiteAccuracies.push(moveAccuracy);
       whiteStats[classification]++;
@@ -391,7 +461,14 @@ export async function analyzeGame(
       blackStats[classification]++;
     }
 
-    // 8. Explanation
+    // 8. Top 3 recommended lines from Stockfish
+    const topLines: EngineLine[] = (beforeEval.topLines || []).map((tl) => ({
+      ...tl,
+      san: uciToSan(fenBefore, tl.uci),
+      pvSan: pvToSan(fenBefore, tl.pv),
+    }));
+
+    // 9. Explanation
     const explanation = generateMoveExplanation(
       classification,
       san,
@@ -403,7 +480,8 @@ export async function analyzeGame(
       playedMate,
       bestMate,
       isForced,
-      threwAwayMate
+      threwAwayMate,
+      bookCheck.openingName
     );
 
     const positionEval: PositionEvaluation = {
@@ -427,6 +505,8 @@ export async function analyzeGame(
       classification,
       explanation,
       pv: beforeEval.pv || [],
+      topLines,
+      openingName: bookCheck.openingName,
     };
 
     // Cache the move evaluation
@@ -458,5 +538,6 @@ export async function analyzeGame(
     evaluations,
     initialFen,
     totalPlies: evaluations.length,
+    openingName: detectedOpeningName,
   };
 }

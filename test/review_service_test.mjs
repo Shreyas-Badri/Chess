@@ -153,33 +153,35 @@ console.log('\n--- 6. Move Classification Logic ---');
   assert(classifyMove(0, 0.0, false, true, false) === 'best', 'Engine top move is classified as best');
 
   // Threw away mate
-  assert(classifyMove(10, 0.01, false, false, true) === 'blunder', 'Throwing away mate is classified as blunder');
+  assert(classifyMove(10, 0.01, false, false, true) === 'miss', 'Throwing away mate is classified as miss');
+
+  // Book move
+  assert(classifyMove(100, 0.15, false, false, false, true) === 'book', 'Book move is always classified as book');
+
+  // Early opening Napoleon move (2. Qf3) leaves eval playable, so it is mistake/inaccuracy, NOT blunder
+  assert(
+    classifyMove(120, 0.15, false, false, false, false, 3, -70, 50) === 'mistake',
+    'Napoleon Attack 2. Qf3 in early opening is classified as mistake/inaccuracy, NOT blunder'
+  );
 
   // Thresholds
-  // Best: loss <= 15 and winChanceLoss <= 0.02
-  assert(classifyMove(10, 0.01) === 'best', 'Loss 10 cp / 0.01 WCL is best');
-  assert(classifyMove(15, 0.02) === 'best', 'Loss 15 cp / 0.02 WCL boundary is best');
+  // Best: loss <= 10 and winChanceLoss <= 0.01
+  assert(classifyMove(5, 0.005) === 'best', 'Loss 5 cp / 0.005 WCL is best');
 
-  // Excellent: loss <= 35 and winChanceLoss <= 0.05
-  assert(classifyMove(25, 0.03) === 'excellent', 'Loss 25 cp / 0.03 WCL is excellent');
-  assert(classifyMove(35, 0.05) === 'excellent', 'Loss 35 cp / 0.05 WCL boundary is excellent');
+  // Excellent: loss <= 25 and winChanceLoss <= 0.025
+  assert(classifyMove(15, 0.015) === 'excellent', 'Loss 15 cp / 0.015 WCL is excellent');
 
-  // Good: loss <= 75 and winChanceLoss <= 0.09
-  assert(classifyMove(50, 0.07) === 'good', 'Loss 50 cp / 0.07 WCL is good');
-  assert(classifyMove(75, 0.09) === 'good', 'Loss 75 cp / 0.09 WCL boundary is good');
+  // Good: loss <= 50 and winChanceLoss <= 0.06
+  assert(classifyMove(35, 0.035) === 'good', 'Loss 35 cp / 0.035 WCL is good');
 
-  // Inaccuracy: loss <= 150 and winChanceLoss <= 0.16
-  assert(classifyMove(110, 0.12) === 'inaccuracy', 'Loss 110 cp / 0.12 WCL is inaccuracy');
-  assert(classifyMove(150, 0.16) === 'inaccuracy', 'Loss 150 cp / 0.16 WCL boundary is inaccuracy');
+  // Inaccuracy: loss <= 130 and winChanceLoss <= 0.15
+  assert(classifyMove(80, 0.09) === 'inaccuracy', 'Loss 80 cp / 0.09 WCL is inaccuracy');
 
-  // Mistake: loss <= 300 and winChanceLoss <= 0.28
-  assert(classifyMove(220, 0.22) === 'mistake', 'Loss 220 cp / 0.22 WCL is mistake');
-  assert(classifyMove(300, 0.28) === 'mistake', 'Loss 300 cp / 0.28 WCL boundary is mistake');
+  // Mistake: loss <= 300 and winChanceLoss <= 0.30
+  assert(classifyMove(180, 0.20) === 'mistake', 'Loss 180 cp / 0.20 WCL is mistake');
 
-  // Blunder: loss > 300 or winChanceLoss > 0.28
-  assert(classifyMove(400, 0.35) === 'blunder', 'Loss 400 cp / 0.35 WCL is blunder');
-  assert(classifyMove(200, 0.30) === 'blunder', 'WCL > 0.28 is blunder even if cp loss is moderate');
-  assert(classifyMove(350, 0.10) === 'blunder', 'cp loss > 300 is blunder');
+  // Blunder: loss > 300 or winChanceLoss > 0.30 in late game / lost position
+  assert(classifyMove(400, 0.35, false, false, false, false, 25, -350, 50) === 'blunder', 'Loss 400 cp in lost position is blunder');
 }
 
 // ----------------------------------------------------

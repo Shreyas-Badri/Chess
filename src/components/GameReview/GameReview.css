@@ -1,4 +1,4 @@
-/* Game Review Component Styles */
+/* Game Review Component Styles - Chess.com Modern Aesthetic */
 
 .game-review-container {
   display: flex;
@@ -17,7 +17,7 @@
   justify-content: space-between;
   padding: 12px 24px;
   background-color: #21201d;
-  border-bottom: 1px solid #36322d;
+  border-bottom: 1px solid #312e2b;
   gap: 16px;
   flex-wrap: wrap;
 }
@@ -175,7 +175,7 @@
   box-sizing: border-box;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1100px) {
   .game-review-body {
     flex-direction: column;
     align-items: center;
@@ -200,9 +200,9 @@
 
 /* Evaluation Bar */
 .eval-bar-container {
-  width: 26px;
+  width: 28px;
   background-color: #2b2824;
-  border-radius: 4px;
+  border-radius: 6px;
   overflow: hidden;
   position: relative;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
@@ -214,14 +214,14 @@
   position: relative;
   width: 100%;
   height: 100%;
-  background-color: #312e2b;
+  background-color: #262421;
 }
 
 .eval-bar-fill {
   position: absolute;
   left: 0;
   width: 100%;
-  background-color: #ffffff;
+  background-color: #f0f0f0;
   transition: height 0.25s ease-out;
 }
 
@@ -237,30 +237,33 @@
   position: absolute;
   width: 100%;
   text-align: center;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
   font-family: monospace;
-  z-index: 2;
+  z-index: 5;
   pointer-events: none;
+  padding: 2px 0;
 }
 
 .eval-bar-label.white-winning {
-  bottom: 6px;
+  bottom: 8px;
   color: #1a1916;
+  text-shadow: 0 0 2px rgba(255, 255, 255, 0.8);
 }
 
 .eval-bar-label.black-winning {
-  top: 6px;
+  top: 8px;
   color: #ffffff;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
 }
 
 .eval-bar-label.orient-black.white-winning {
-  top: 6px;
+  top: 8px;
   bottom: auto;
 }
 
 .eval-bar-label.orient-black.black-winning {
-  bottom: 6px;
+  bottom: 8px;
   top: auto;
 }
 
@@ -386,11 +389,25 @@
   max-width: 580px;
 }
 
-@media (max-width: 1080px) {
+@media (max-width: 1100px) {
   .review-panel {
     max-width: 100%;
     width: 100%;
   }
+}
+
+/* Opening Name Banner */
+.opening-banner {
+  background-color: #2a241b;
+  border: 1px solid #4a3c28;
+  color: #e5b364;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Accuracy Overview Card */
@@ -419,8 +436,8 @@
 }
 
 .player-avatar-badge {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 6px;
   display: flex;
   align-items: center;
@@ -482,11 +499,12 @@
   align-items: center;
   gap: 6px;
   color: #9e9b97;
+  font-size: 11px;
 }
 
 .stat-chip-counts {
   display: flex;
-  gap: 8px;
+  gap: 6px;
   font-weight: 700;
   font-family: monospace;
 }
@@ -521,7 +539,7 @@
 .played-move-display {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .played-move-san {
@@ -548,58 +566,165 @@
   color: #81b64c;
 }
 
-/* Move Classification Badges */
+/* ============================================================== */
+/* Authentic Chess.com Colourful Move Symbols & Badges */
+/* ============================================================== */
+
+.symbol-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  color: #ffffff;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+/* Brilliant (!!) - Cyan/Teal */
+.symbol-circle.brilliant {
+  background: #1baca6;
+  box-shadow: 0 0 6px rgba(27, 172, 166, 0.5);
+}
+
+/* Great (!) - Blue */
+.symbol-circle.great {
+  background: #5c8bb0;
+}
+
+/* Best (★) - Rich Green */
+.symbol-circle.best {
+  background: #58a846;
+}
+
+/* Excellent (👍) - Green */
+.symbol-circle.excellent {
+  background: #739552;
+}
+
+/* Good (✓) - Olive/Light Green */
+.symbol-circle.good {
+  background: #96bc4b;
+}
+
+/* Book (📖) - Tan/Brown */
+.symbol-circle.book {
+  background: #a88b64;
+}
+
+/* Inaccuracy (?!) - Yellow */
+.symbol-circle.inaccuracy {
+  background: #e69d00;
+  color: #1a1916;
+}
+
+/* Mistake (?) - Orange */
+.symbol-circle.mistake {
+  background: #e58f2a;
+}
+
+/* Blunder (??) - Red */
+.symbol-circle.blunder {
+  background: #ca3431;
+}
+
+/* Missed Win (✕) - Crimson/Maroon */
+.symbol-circle.miss {
+  background: #b33430;
+}
+
+/* Full Badge with label */
 .classification-badge {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding: 3px 8px;
-  border-radius: 4px;
-  font-size: 11px;
+  border-radius: 12px;
+  font-size: 12px;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.3px;
+  letter-spacing: 0.2px;
+}
+
+.classification-badge .badge-text {
+  text-transform: capitalize;
+}
+
+.classification-badge.brilliant {
+  background-color: rgba(27, 172, 166, 0.18);
+  color: #26c2a3;
+  border: 1px solid rgba(27, 172, 166, 0.35);
+}
+
+.classification-badge.great {
+  background-color: rgba(92, 139, 176, 0.18);
+  color: #7ba8cf;
+  border: 1px solid rgba(92, 139, 176, 0.35);
 }
 
 .classification-badge.best {
-  background-color: rgba(34, 197, 94, 0.2);
-  color: #4ade80;
-  border: 1px solid rgba(34, 197, 94, 0.4);
+  background-color: rgba(88, 168, 70, 0.18);
+  color: #6bc257;
+  border: 1px solid rgba(88, 168, 70, 0.35);
 }
 
 .classification-badge.excellent {
-  background-color: rgba(6, 182, 212, 0.2);
-  color: #22d3ee;
-  border: 1px solid rgba(6, 182, 212, 0.4);
+  background-color: rgba(115, 149, 82, 0.18);
+  color: #8db565;
+  border: 1px solid rgba(115, 149, 82, 0.35);
 }
 
 .classification-badge.good {
-  background-color: rgba(59, 130, 246, 0.2);
-  color: #60a5fa;
-  border: 1px solid rgba(59, 130, 246, 0.4);
+  background-color: rgba(150, 188, 75, 0.18);
+  color: #a8cf5c;
+  border: 1px solid rgba(150, 188, 75, 0.35);
+}
+
+.classification-badge.book {
+  background-color: rgba(168, 139, 100, 0.18);
+  color: #d4b58a;
+  border: 1px solid rgba(168, 139, 100, 0.35);
 }
 
 .classification-badge.inaccuracy {
-  background-color: rgba(234, 179, 8, 0.2);
-  color: #facc15;
-  border: 1px solid rgba(234, 179, 8, 0.4);
+  background-color: rgba(230, 157, 0, 0.18);
+  color: #f0c15c;
+  border: 1px solid rgba(230, 157, 0, 0.35);
 }
 
 .classification-badge.mistake {
-  background-color: rgba(249, 115, 22, 0.2);
-  color: #fb923c;
-  border: 1px solid rgba(249, 115, 22, 0.4);
+  background-color: rgba(229, 143, 42, 0.18);
+  color: #f7a84e;
+  border: 1px solid rgba(229, 143, 42, 0.35);
 }
 
 .classification-badge.blunder {
-  background-color: rgba(239, 68, 68, 0.2);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.4);
+  background-color: rgba(202, 52, 49, 0.18);
+  color: #e05b58;
+  border: 1px solid rgba(202, 52, 49, 0.35);
 }
 
+.classification-badge.miss {
+  background-color: rgba(179, 52, 48, 0.18);
+  color: #f26865;
+  border: 1px solid rgba(179, 52, 48, 0.35);
+}
+
+/* Move explanation text */
+.move-explanation-text {
+  font-size: 13.5px;
+  color: #d1cfcd;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* Best move suggestion box */
 .best-move-suggestion-box {
   background-color: #1a1916;
-  border-left: 3px solid #22c55e;
+  border-left: 3px solid #58a846;
   border-radius: 0 6px 6px 0;
   padding: 8px 12px;
   font-size: 13px;
@@ -614,18 +739,12 @@
 }
 
 .best-move-val {
-  color: #4ade80;
+  color: #6bc257;
   font-weight: 700;
   font-size: 14px;
 }
 
-.move-explanation-text {
-  font-size: 13px;
-  color: #d1cfcd;
-  line-height: 1.5;
-  margin: 0;
-}
-
+/* Deepen analysis row */
 .deepen-analysis-row {
   display: flex;
   align-items: center;
@@ -665,20 +784,140 @@
   font-family: monospace;
 }
 
-/* Move Review List (Turn by Turn) */
-.move-review-list-container {
+/* ============================================================== */
+/* Top 3 Engine Lines (MultiPV 3) Section */
+/* ============================================================== */
+
+.top-lines-section {
+  background-color: #1a1916;
+  border: 1px solid #2f2b27;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.top-lines-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.top-lines-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9e9b97;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.top-lines-depth {
+  font-size: 11px;
+  color: #7d7a75;
+  font-family: monospace;
+}
+
+.top-lines-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.engine-line-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #24221f;
+  border: 1px solid #312e2b;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all 0.1s ease;
+}
+
+.engine-line-item:hover {
+  background-color: #2d2a26;
+  border-color: #4a453f;
+}
+
+.engine-line-item.selected {
+  background-color: #2e3527;
+  border-color: #58a846;
+}
+
+.line-rank {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background-color: #36322d;
+  color: #bab7b4;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: monospace;
+  flex-shrink: 0;
+}
+
+.line-move-san {
+  font-weight: 700;
+  color: #ffffff;
+  min-width: 48px;
+}
+
+.line-eval {
+  font-family: monospace;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.line-eval.white-lead {
+  background-color: rgba(129, 182, 76, 0.2);
+  color: #81b64c;
+}
+
+.line-eval.black-lead {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+}
+
+.line-pv-preview {
+  color: #8b8782;
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: monospace;
+  flex: 1;
+}
+
+/* ============================================================== */
+/* Structured Turn-by-Turn Move Review List */
+/* ============================================================== */
+
+.move-review-card {
   background-color: #21201d;
   border: 1px solid #36322d;
   border-radius: 8px;
   display: flex;
   flex-direction: column;
   flex: 1;
-  min-height: 240px;
-  max-height: 360px;
+  min-height: 260px;
+  max-height: 380px;
   overflow: hidden;
 }
 
-.move-review-header {
+/* Move Table Header: clean 3 columns */
+.move-table-header {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr;
+  align-items: center;
   padding: 10px 14px;
   background-color: #1a1916;
   border-bottom: 1px solid #2f2b27;
@@ -687,81 +926,129 @@
   color: #9e9b97;
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  box-sizing: border-box;
 }
 
-.move-review-scroll {
+.move-table-header .col-num {
+  text-align: center;
+}
+
+.move-table-header .col-player {
+  padding-left: 8px;
+}
+
+.move-table-scroll {
   overflow-y: auto;
   flex: 1;
+  padding: 4px 0;
 }
 
-.move-review-scroll::-webkit-scrollbar {
+.move-table-scroll::-webkit-scrollbar {
   width: 6px;
 }
 
-.move-review-scroll::-webkit-scrollbar-thumb {
+.move-table-scroll::-webkit-scrollbar-thumb {
   background-color: #36322d;
   border-radius: 3px;
 }
 
-.turn-row {
-  display: flex;
-  align-items: center;
-  border-bottom: 1px solid #292622;
-  font-size: 13px;
+/* Start position full-width button */
+.startpos-btn {
+  width: calc(100% - 16px);
+  margin: 4px 8px 6px 8px;
+  padding: 7px 12px;
+  background-color: #262421;
+  border: 1px solid #36322d;
+  border-radius: 6px;
+  color: #bab7b4;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.12s ease;
 }
 
-.turn-row:hover {
+.startpos-btn:hover {
+  background-color: #312e2b;
+  color: #ffffff;
+}
+
+.startpos-btn.active {
+  background-color: #313829;
+  border-color: #58a846;
+  color: #ffffff;
+}
+
+/* Move Table Rows */
+.move-table-row {
+  display: grid;
+  grid-template-columns: 36px 1fr 1fr;
+  align-items: center;
+  padding: 2px 8px;
+  border-bottom: 1px solid #252320;
+  box-sizing: border-box;
+}
+
+.move-table-row:hover {
   background-color: rgba(255, 255, 255, 0.02);
 }
 
-.turn-number {
-  width: 44px;
-  padding: 8px 10px;
-  color: #6d6a65;
-  font-weight: 600;
-  text-align: right;
+.row-turn-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: #66635f;
+  text-align: center;
   user-select: none;
 }
 
-.move-cell {
-  flex: 1;
-  padding: 6px 8px;
+.cell-move-btn {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: none;
-  border: none;
+  padding: 6px 8px;
+  margin: 1px 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
   color: #d1cfcd;
   cursor: pointer;
-  text-align: left;
-  border-radius: 4px;
-  margin: 2px 4px;
   transition: all 0.1s ease;
+  min-width: 0;
 }
 
-.move-cell:hover {
+.cell-move-btn:hover {
   background-color: #2b2824;
   color: #ffffff;
 }
 
-.move-cell.active {
-  background-color: #38342f;
+.cell-move-btn.active {
+  background-color: #32382b;
+  border-color: #58a846;
   color: #ffffff;
-  outline: 1px solid #81b64c;
 }
 
-.move-cell-left {
+.cell-san {
+  font-weight: 700;
+  font-size: 13.5px;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cell-right {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-shrink: 0;
 }
 
-.move-san {
-  font-weight: 700;
-}
-
-.move-eval {
+.cell-eval {
   font-size: 11px;
   color: #7d7a75;
   font-family: monospace;
+}
+
+.cell-empty {
+  min-height: 28px;
 }
