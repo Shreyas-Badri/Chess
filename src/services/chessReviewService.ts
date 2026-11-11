@@ -79,19 +79,19 @@ export function classifyMove(
     return 'book';
   }
 
-  if (threwAwayMate) {
-    return 'miss';
+  if (isBestMove) {
+    if (isSacrifice && playedEvalForMover >= 100) {
+      return 'brilliant';
+    }
+    return 'best';
   }
 
   if (isForced) {
     return 'best';
   }
 
-  if (isBestMove) {
-    if (isSacrifice && playedEvalForMover >= 100) {
-      return 'brilliant';
-    }
-    return 'best';
+  if (threwAwayMate) {
+    return 'miss';
   }
 
   // Missed huge win (e.g. Best was >= +4.0 pawns and played dropped to <= +0.5 pawns)
@@ -139,10 +139,14 @@ export function didThrowAwayMate(
   bestMate: number | null,
   playedMate: number | null
 ): boolean {
+  // If the move delivered checkmate (playedMate === 0), mate was definitely NOT thrown away!
+  if (playedMate === 0) {
+    return false;
+  }
   if (mover === 'w') {
-    return bestMate !== null && bestMate > 0 && (playedMate === null || playedMate <= 0);
+    return bestMate !== null && bestMate > 0 && (playedMate === null || playedMate < 0);
   } else {
-    return bestMate !== null && bestMate < 0 && (playedMate === null || playedMate >= 0);
+    return bestMate !== null && bestMate < 0 && (playedMate === null || playedMate > 0);
   }
 }
 
@@ -436,8 +440,9 @@ export async function analyzeGame(
     const bestEvalForMover = mover === 'w' ? bestEval : -bestEval;
 
     // 6. Classification
+    const isCheckmate = chess.isCheckmate();
     const isBestMove = uci.toLowerCase() === bestMoveUci.toLowerCase();
-    const threwAwayMate = didThrowAwayMate(mover, bestMate, playedMate);
+    const threwAwayMate = isCheckmate ? false : didThrowAwayMate(mover, bestMate, playedMate);
 
     const classification = classifyMove(
       centipawnLoss,

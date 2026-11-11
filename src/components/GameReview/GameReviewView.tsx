@@ -489,7 +489,7 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
             <EvalGraph
               evaluations={reviewData.evaluations}
               currentPly={selectedPly}
-              onSelectPly={(ply) => setSelectedPly(ply + 1)}
+              onSelectPly={(ply) => setSelectedPly(ply)}
               width={560}
               height={85}
             />
@@ -701,8 +701,8 @@ export const GameReviewView: React.FC<GameReviewViewProps> = ({
           {reviewData && reviewData.evaluations.length > 0 && (
             <MoveReviewList
               evaluations={reviewData.evaluations}
-              currentPly={Math.max(0, selectedPly - 1)}
-              onSelectPly={(plyIndex) => setSelectedPly(plyIndex + 1)}
+              currentPly={selectedPly}
+              onSelectPly={(ply) => setSelectedPly(ply)}
             />
           )}
         </div>

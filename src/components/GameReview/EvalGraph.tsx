@@ -55,7 +55,11 @@ export const EvalGraph: React.FC<EvalGraphProps> = ({
     );
   }
 
-  const currentPoint = points[currentPly] || points[points.length - 1];
+  // Active point coordinates: ply 0 has no move dot, ply > 0 maps to index ply - 1
+  const currentPoint =
+    currentPly > 0
+      ? points[Math.min(points.length - 1, currentPly - 1)]
+      : null;
 
   const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -63,7 +67,7 @@ export const EvalGraph: React.FC<EvalGraphProps> = ({
     const ratio = Math.max(0, Math.min(1, clickX / graphWidth));
     const targetIdx = Math.round(ratio * (evaluations.length - 1));
     if (targetIdx >= 0 && targetIdx < evaluations.length) {
-      onSelectPly(targetIdx);
+      onSelectPly(targetIdx + 1);
     }
   };
 
