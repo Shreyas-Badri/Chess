@@ -5,6 +5,7 @@ import { PlayerCard } from './PlayerCard';
 import { MoveHistory } from './MoveHistory';
 import { PromotionModal } from './PromotionModal';
 import { GameOverModal } from './GameOverModal';
+import { GameReviewView } from './GameReview/GameReviewView';
 import { TIME_CONTROL_PRESETS, type TimeControl } from '../types/chess';
 import { soundFX } from '../utils/audio';
 import {
@@ -23,6 +24,10 @@ import {
   Shuffle,
   Shield,
   AlertCircle,
+  Eye,
+  EyeOff,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import './MultiplayerGame.css';
 
@@ -45,8 +50,10 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
   // In-game UI state
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [showResignConfirm, setShowResignConfirm] = useState<boolean>(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState<boolean>(false);
+  const [isReviewing, setIsReviewing] = useState<boolean>(false);
 
   // Fullscreen tracking
   useEffect(() => {
@@ -119,6 +126,32 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [mp]);
+
+  // When a new match starts, dismiss review
+  useEffect(() => {
+    if (state.gameStatus === 'playing') {
+      setIsReviewing(false);
+    }
+  }, [state.gameStatus]);
+
+  if (isReviewing) {
+    return (
+      <GameReviewView
+        moves={mp.history.map((m) => ({ from: m.from, to: m.to, promotion: m.promotion }))}
+        initialFen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        whitePlayerName={mp.state.myColor === 'w' ? 'You (White)' : 'Opponent (White)'}
+        blackPlayerName={mp.state.myColor === 'b' ? 'You (Black)' : 'Opponent (Black)'}
+        resultTitle={
+          mp.gameOver.message ||
+          (mp.gameOver.winner === 'draw'
+            ? 'Game Drawn'
+            : `${mp.gameOver.winner === 'w' ? 'White' : 'Black'} Won`)
+        }
+        playerColor={mp.state.myColor || 'w'}
+        onBack={() => setIsReviewing(false)}
+      />
+    );
+  }
 
   // If in Lobby (idle or waiting for opponent)
   if (state.gameStatus === 'idle' || (state.gameStatus === 'waiting_for_opponent' && !state.opponentConnected)) {
@@ -334,7 +367,57 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
   const hasStarted = mp.history.length > 0;
 
   return (
-    <div className="chess-app multiplayer-match-view">
+    <div className={`chess-app multiplayer-match-view ${isFocusMode ? 'focus-mode' : ''}`}>
+      {/* Floating Toolbar when in Focus Mode */}
+      {isFocusMode && (
+        <div className="focus-floating-bar">
+          <button
+            type="button"
+            className="focus-bar-btn"
+            onClick={() => setShowLeaveConfirm(true)}
+            title="Leave Match"
+          >
+            <Home size={16} />
+            <span>Leave</span>
+          </button>
+          <button
+            type="button"
+            className="focus-bar-btn"
+            onClick={mp.goToPrevMove}
+            disabled={mp.currentPly === 0}
+            title="Previous Move (Left Arrow)"
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <button
+            type="button"
+            className="focus-bar-btn"
+            onClick={mp.goToNextMove}
+            disabled={mp.currentPly >= mp.history.length}
+            title="Next Move (Right Arrow)"
+          >
+            <ChevronRight size={16} />
+          </button>
+          <button
+            type="button"
+            className="focus-bar-btn"
+            onClick={toggleSound}
+            title={soundEnabled ? 'Mute' : 'Unmute'}
+          >
+            {soundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+          </button>
+          <button
+            type="button"
+            className="focus-bar-btn exit-focus"
+            onClick={() => setIsFocusMode(false)}
+            title="Exit Focus Mode"
+          >
+            <EyeOff size={16} />
+            <span>Exit Focus</span>
+          </button>
+        </div>
+      )}
+
       {/* Header */}
       <header className="app-header">
         <div className="logo-section">
@@ -363,6 +446,17 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
             <span className={`role-dot ${myColor === 'w' ? 'white' : 'black'}`} />
             <span>You: {myColor === 'w' ? 'White' : 'Black'}</span>
           </div>
+
+          {/* Focus Mode Toggle */}
+          <button
+            type="button"
+            className="header-btn"
+            onClick={() => setIsFocusMode(true)}
+            title="Enter Focus Mode (Chess.com Style)"
+          >
+            <Eye size={16} />
+            <span>Focus</span>
+          </button>
 
           {/* Fullscreen Toggle */}
           <button
@@ -427,6 +521,7 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
               onSquareClick={mp.handleSquareClick}
               onPieceDrop={mp.handlePieceDrop}
               premove={mp.premove}
+              premoves={mp.premoves}
               premoveStartSquare={mp.premoveStart}
               onPremoveCancel={mp.cancelPremove}
             />
@@ -624,7 +719,7 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
       )}
 
       {/* Game Over Modal */}
-      {mp.gameOver.isOver && (
+      {mp.gameOver.isOver && !isReviewing && (
         <GameOverModal
           gameOver={mp.gameOver}
           onRematch={mp.requestRematch}
@@ -637,6 +732,7 @@ export const MultiplayerGame: React.FC<MultiplayerGameProps> = ({ onBackToMenu }
           onAcceptRematch={() => mp.respondRematch(true)}
           onDeclineRematch={() => mp.respondRematch(false)}
           isMultiplayer={true}
+          onReviewGame={() => setIsReviewing(true)}
         />
       )}
     </div>

@@ -57,15 +57,28 @@ export function useMultiplayerGame() {
   const [incomingRematchOffer, setIncomingRematchOffer] = useState<boolean>(false);
   const [outgoingRematchOffer, setOutgoingRematchOffer] = useState<boolean>(false);
 
-  // Premove state (Multiplayer only)
-  const [premove, setPremove] = useState<{ from: Square; to: Square } | null>(null);
+  // Premove queue state (Multiplayer only) - supports unlimited multi-premoves
+  const [premoves, setPremoves] = useState<Array<{ from: Square; to: Square }>>([]);
   const [premoveStart, setPremoveStart] = useState<Square | null>(null);
-  const premoveRef = useRef<{ from: Square; to: Square } | null>(null);
+  const premovesRef = useRef<Array<{ from: Square; to: Square }>>([]);
 
   const cancelPremove = useCallback(() => {
-    setPremove(null);
+    setPremoves([]);
     setPremoveStart(null);
-    premoveRef.current = null;
+    premovesRef.current = [];
+  }, []);
+
+  // Virtual board simulation helper for multi-premoves
+  const getVirtualChess = useCallback(() => {
+    const vChess = new Chess(chessRef.current.fen());
+    for (const pm of premovesRef.current) {
+      const piece = vChess.get(pm.from);
+      if (piece) {
+        vChess.remove(pm.from);
+        vChess.put(piece, pm.to);
+      }
+    }
+    return vChess;
   }, []);
 
   // Synchronized refs to avoid stale closures in event listeners
@@ -101,7 +114,7 @@ export function useMultiplayerGame() {
   });
 
   const isViewingHistory = currentPly < history.length;
-  const displayedFen = fenHistory[currentPly] || fen;
+  const liveFen = fenHistory[currentPly] || fen;
 
   const displayedLastMove = useMemo(() => {
     if (currentPly === 0) return null;
@@ -110,10 +123,29 @@ export function useMultiplayerGame() {
   }, [currentPly, history]);
 
   const activeColor: PlayerColor = useMemo(() => {
-    return (displayedFen.split(' ')[1] as PlayerColor) || 'w';
-  }, [displayedFen]);
+    return (liveFen.split(' ')[1] as PlayerColor) || 'w';
+  }, [liveFen]);
 
   const isMyTurn = state.gameStatus === 'playing' && state.myColor === activeColor;
+
+  const displayedFen = useMemo(() => {
+    if (premoves.length === 0 || isMyTurn || isViewingHistory) {
+      return liveFen;
+    }
+    try {
+      const vChess = new Chess(fen);
+      for (const pm of premoves) {
+        const piece = vChess.get(pm.from);
+        if (piece) {
+          vChess.remove(pm.from);
+          vChess.put(piece, pm.to);
+        }
+      }
+      return vChess.fen();
+    } catch {
+      return liveFen;
+    }
+  }, [premoves, isMyTurn, isViewingHistory, liveFen, fen]);
 
   // Find King square for check warning highlight
   const checkSquare: Square | null = useMemo(() => {
@@ -281,9 +313,7 @@ export function useMultiplayerGame() {
         // Evaluate Game Over
         const goState = checkGameOverState();
         if (goState.isOver) {
-          setPremove(null);
-          setPremoveStart(null);
-          premoveRef.current = null;
+          cancelPremove();
           setGameOver(goState);
           setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
           soundFX.playGameOver();
@@ -347,9 +377,7 @@ export function useMultiplayerGame() {
         }
 
         if (payload.goState?.isOver) {
-          setPremove(null);
-          setPremoveStart(null);
-          premoveRef.current = null;
+          cancelPremove();
           setGameOver(payload.goState);
           setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
           soundFX.playGameOver();
@@ -361,24 +389,30 @@ export function useMultiplayerGame() {
         else if (result.flags.includes('c') || result.flags.includes('e')) soundFX.playCapture();
         else soundFX.playMove();
 
-        // Check if there is an active premove to execute now
-        const activePremove = premoveRef.current;
-        if (activePremove) {
-          setPremove(null);
-          setPremoveStart(null);
-          premoveRef.current = null;
+        // Check if there are active premoves in queue to execute now
+        if (premovesRef.current.length > 0) {
+          const nextQueue = [...premovesRef.current];
+          const nextPremove = nextQueue.shift()!;
 
-          const legalMoves = chess.moves({ square: activePremove.from, verbose: true });
-          const matched = legalMoves.find((m) => m.to === activePremove.to);
+          const legalMoves = chess.moves({ square: nextPremove.from, verbose: true });
+          const matched = legalMoves.find((m) => m.to === nextPremove.to);
           if (matched) {
+            // First queued premove is legal: advance queue and execute immediately
+            setPremoves(nextQueue);
+            premovesRef.current = nextQueue;
+            setPremoveStart(null);
+
             const promo = matched.flags.includes('p') ? 'q' : undefined;
             setTimeout(() => {
               executeLocalMoveRef.current({
-                from: activePremove.from,
-                to: activePremove.to,
+                from: nextPremove.from,
+                to: nextPremove.to,
                 promotion: promo,
               });
             }, 10);
+          } else {
+            // Move became illegal due to opponent's response: cancel the queue
+            cancelPremove();
           }
         }
       } catch (err) {
@@ -394,10 +428,10 @@ export function useMultiplayerGame() {
       if (gameOver.isOver) return { success: false };
 
       if (!isMyTurn) {
-        // Premove logic during opponent's turn
+        // Multi-premove logic during opponent's turn
         if (state.gameStatus !== 'playing') return { success: false };
-        const chess = chessRef.current;
-        const pieceOnSquare = chess.get(square);
+        const vChess = getVirtualChess();
+        const pieceOnSquare = vChess.get(square);
 
         if (premoveStart) {
           if (premoveStart === square) {
@@ -410,32 +444,23 @@ export function useMultiplayerGame() {
             setPremoveStart(square);
             return { success: false };
           }
-          // Set premove
+          // Queue premove
           const pm = { from: premoveStart, to: square };
-          setPremove(pm);
-          premoveRef.current = pm;
+          const nextQueue = [...premovesRef.current, pm];
+          setPremoves(nextQueue);
+          premovesRef.current = nextQueue;
           setPremoveStart(null);
           return { success: true };
         }
 
         if (pieceOnSquare && pieceOnSquare.color === state.myColor) {
-          // If clicking on existing premove start, clear premove
-          if (premove && premove.from === square) {
-            setPremove(null);
-            premoveRef.current = null;
-            setPremoveStart(null);
-            return { success: false };
-          }
-          setPremove(null);
-          premoveRef.current = null;
           setPremoveStart(square);
           return { success: false };
         }
 
-        // Clicking empty or opponent square without premoveStart cancels any active premove
-        if (premove) {
-          setPremove(null);
-          premoveRef.current = null;
+        // Clicking empty or opponent square without premoveStart cancels queued premoves
+        if (premoves.length > 0) {
+          cancelPremove();
         }
         return { success: false };
       }
@@ -496,7 +521,9 @@ export function useMultiplayerGame() {
       isMyTurn,
       state.gameStatus,
       premoveStart,
-      premove,
+      premoves.length,
+      getVirtualChess,
+      cancelPremove,
       isViewingHistory,
       history.length,
       selectedSquare,
@@ -513,11 +540,13 @@ export function useMultiplayerGame() {
 
       if (!isMyTurn) {
         if (state.gameStatus === 'playing' && from !== to) {
-          const piece = chessRef.current.get(from);
+          const vChess = getVirtualChess();
+          const piece = vChess.get(from);
           if (piece && piece.color === state.myColor) {
             const pm = { from, to };
-            setPremove(pm);
-            premoveRef.current = pm;
+            const nextQueue = [...premovesRef.current, pm];
+            setPremoves(nextQueue);
+            premovesRef.current = nextQueue;
             setPremoveStart(null);
           }
         }
@@ -622,9 +651,7 @@ export function useMultiplayerGame() {
     setSelectedSquare(null);
     setValidMoves([]);
     setPendingPromotion(null);
-    setPremove(null);
-    setPremoveStart(null);
-    premoveRef.current = null;
+    cancelPremove();
     setIncomingDrawOffer(false);
     setOutgoingDrawOffer(false);
     setIncomingRematchOffer(false);
@@ -685,18 +712,14 @@ export function useMultiplayerGame() {
       });
 
       channel.on('resign', (payload) => {
-        setPremove(null);
-        setPremoveStart(null);
-        premoveRef.current = null;
+        cancelPremove();
         setGameOver(payload.goState);
         setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
         soundFX.playGameOver();
       });
 
       channel.on('timeout', (payload) => {
-        setPremove(null);
-        setPremoveStart(null);
-        premoveRef.current = null;
+        cancelPremove();
         setGameOver(payload.goState);
         setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
         soundFX.playGameOver();
@@ -709,9 +732,7 @@ export function useMultiplayerGame() {
       channel.on('draw-response', (payload: { accepted: boolean; goState?: GameOverState }) => {
         setOutgoingDrawOffer(false);
         if (payload.accepted && payload.goState) {
-          setPremove(null);
-          setPremoveStart(null);
-          premoveRef.current = null;
+          cancelPremove();
           setGameOver(payload.goState);
           setState((prev) => ({ ...prev, gameStatus: 'game_over' }));
           soundFX.playGameOver();
@@ -839,9 +860,7 @@ export function useMultiplayerGame() {
     channelRef.current?.leave();
     channelRef.current = null;
     chessRef.current = new Chess();
-    setPremove(null);
-    setPremoveStart(null);
-    premoveRef.current = null;
+    cancelPremove();
     setState({
       roomCode: null,
       isHost: false,
@@ -872,38 +891,30 @@ export function useMultiplayerGame() {
       setCurrentPly(plyIndex);
       setSelectedSquare(null);
       setValidMoves([]);
-      setPremove(null);
-      setPremoveStart(null);
-      premoveRef.current = null;
+      cancelPremove();
     }
-  }, [history.length]);
+  }, [history.length, cancelPremove]);
 
   const goToPrevMove = useCallback(() => {
     setCurrentPly((prev) => Math.max(0, prev - 1));
     setSelectedSquare(null);
     setValidMoves([]);
-    setPremove(null);
-    setPremoveStart(null);
-    premoveRef.current = null;
-  }, []);
+    cancelPremove();
+  }, [cancelPremove]);
 
   const goToNextMove = useCallback(() => {
     setCurrentPly((prev) => Math.min(history.length, prev + 1));
     setSelectedSquare(null);
     setValidMoves([]);
-    setPremove(null);
-    setPremoveStart(null);
-    premoveRef.current = null;
-  }, [history.length]);
+    cancelPremove();
+  }, [history.length, cancelPremove]);
 
   const goToFirstMove = useCallback(() => {
     setCurrentPly(0);
     setSelectedSquare(null);
     setValidMoves([]);
-    setPremove(null);
-    setPremoveStart(null);
-    premoveRef.current = null;
-  }, []);
+    cancelPremove();
+  }, [cancelPremove]);
 
   const goToLastMove = useCallback(() => {
     setCurrentPly(history.length);
@@ -1010,7 +1021,8 @@ export function useMultiplayerGame() {
     outgoingDrawOffer,
     incomingRematchOffer,
     outgoingRematchOffer,
-    premove,
+    premove: premoves[0] || null,
+    premoves,
     premoveStart,
     cancelPremove,
     createRoom,

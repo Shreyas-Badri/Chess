@@ -205,3 +205,39 @@
 .square.drag-over {
   box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.7);
 }
+
+/* Game Review highlights */
+.square.review-highlight {
+  background-color: rgba(34, 197, 94, 0.35);
+  box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.6);
+}
+
+.square.review-best-move {
+  background-color: rgba(34, 197, 94, 0.45) !important;
+  box-shadow: inset 0 0 0 2px rgba(34, 197, 94, 0.7);
+}
+
+.square.review-brilliant {
+  background-color: rgba(6, 182, 212, 0.45) !important;
+  box-shadow: inset 0 0 0 2px rgba(6, 182, 212, 0.7);
+}
+
+.square.review-great {
+  background-color: rgba(59, 130, 246, 0.45) !important;
+  box-shadow: inset 0 0 0 2px rgba(59, 130, 246, 0.7);
+}
+
+.square.review-inaccuracy {
+  background-color: rgba(234, 179, 8, 0.45) !important;
+  box-shadow: inset 0 0 0 2px rgba(234, 179, 8, 0.7);
+}
+
+.square.review-mistake {
+  background-color: rgba(249, 115, 22, 0.45) !important;
+  box-shadow: inset 0 0 0 2px rgba(249, 115, 22, 0.7);
+}
+
+.square.review-blunder {
+  background-color: rgba(239, 68, 68, 0.45) !important;
+  box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.7);
+}

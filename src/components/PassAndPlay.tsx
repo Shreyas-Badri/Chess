@@ -8,6 +8,7 @@ import { MoveHistory } from './MoveHistory';
 import { PromotionModal } from './PromotionModal';
 import { TimeControlSelector } from './TimeControlSelector';
 import { GameOverModal } from './GameOverModal';
+import { GameReviewView } from './GameReview/GameReviewView';
 import { type TimeControl, TIME_CONTROL_PRESETS } from '../types/chess';
 import { soundFX } from '../utils/audio';
 import {
@@ -46,6 +47,7 @@ export function PassAndPlay({ onBackToMenu }: PassAndPlayProps) {
   const [isFocusMode, setIsFocusMode] = useState<boolean>(false);
   const [isDualBoard, setIsDualBoard] = useState<boolean>(false);
   const [dualBoardPosition, setDualBoardPosition] = useState<'white-left' | 'black-left'>('white-left');
+  const [isReviewing, setIsReviewing] = useState<boolean>(false);
 
   const game = useChessGame();
 
@@ -164,6 +166,7 @@ export function PassAndPlay({ onBackToMenu }: PassAndPlayProps) {
     timer.resetTimer(tcToUse);
     setShowResignConfirm(false);
     setShowDrawConfirm(false);
+    setIsReviewing(false);
   };
 
   // Top and bottom player orientation mapping for single board
@@ -271,6 +274,25 @@ export function PassAndPlay({ onBackToMenu }: PassAndPlayProps) {
       />
     </div>
   );
+
+  if (isReviewing) {
+    return (
+      <GameReviewView
+        moves={game.history.map((m) => ({ from: m.from, to: m.to, promotion: m.promotion }))}
+        initialFen="rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        whitePlayerName="White"
+        blackPlayerName="Black"
+        resultTitle={
+          game.gameOver.message ||
+          (game.gameOver.winner === 'draw'
+            ? 'Game Drawn'
+            : `${game.gameOver.winner === 'w' ? 'White' : 'Black'} Won`)
+        }
+        playerColor={game.orientation}
+        onBack={() => setIsReviewing(false)}
+      />
+    );
+  }
 
   return (
     <div className={`chess-app ${isFocusMode ? 'focus-mode' : ''}`}>
@@ -650,7 +672,7 @@ export function PassAndPlay({ onBackToMenu }: PassAndPlayProps) {
       )}
 
       {/* Game Over Modal */}
-      {game.gameOver.isOver && (
+      {game.gameOver.isOver && !isReviewing && (
         <GameOverModal
           gameOver={game.gameOver}
           onRematch={() => handleStartNewGame()}
@@ -658,6 +680,7 @@ export function PassAndPlay({ onBackToMenu }: PassAndPlayProps) {
             handleStartNewGame();
             setShowTcModal(true);
           }}
+          onReviewGame={() => setIsReviewing(true)}
         />
       )}
     </div>

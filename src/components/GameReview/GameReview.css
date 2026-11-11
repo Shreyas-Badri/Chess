@@ -1,0 +1,767 @@
+/* Game Review Component Styles */
+
+.game-review-container {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  width: 100%;
+  background-color: #161512;
+  color: #ffffff;
+  box-sizing: border-box;
+}
+
+/* Header */
+.game-review-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  background-color: #21201d;
+  border-bottom: 1px solid #36322d;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.review-header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.review-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #2b2824;
+  color: #d1cfcd;
+  border: 1px solid #3d3935;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.review-back-btn:hover {
+  background-color: #38342f;
+  color: #ffffff;
+  border-color: #55504a;
+}
+
+.review-title-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.review-title {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+  color: #ffffff;
+}
+
+.review-subtitle {
+  font-size: 12px;
+  color: #9e9b97;
+  margin: 2px 0 0 0;
+}
+
+.review-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* Preset selector */
+.preset-selector-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #bab7b4;
+}
+
+.preset-select {
+  background-color: #2b2824;
+  color: #ffffff;
+  border: 1px solid #3d3935;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 13px;
+  cursor: pointer;
+  outline: none;
+}
+
+.preset-select:focus {
+  border-color: #81b64c;
+}
+
+.review-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s ease;
+}
+
+.review-action-btn.stop {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+.review-action-btn.stop:hover {
+  background-color: rgba(239, 68, 68, 0.3);
+}
+
+.review-action-btn.rerun {
+  background-color: #36322d;
+  color: #d1cfcd;
+  border: 1px solid #4a453f;
+}
+
+.review-action-btn.rerun:hover {
+  background-color: #443f39;
+  color: #ffffff;
+}
+
+/* Progress Bar */
+.review-progress-container {
+  background-color: #1a1916;
+  border-bottom: 1px solid #2a2723;
+  padding: 8px 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.progress-track {
+  flex: 1;
+  height: 6px;
+  background-color: #2b2824;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3b82f6, #81b64c);
+  transition: width 0.2s ease;
+}
+
+.progress-text {
+  font-size: 12px;
+  color: #9e9b97;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Main Review Layout */
+.game-review-body {
+  display: flex;
+  flex: 1;
+  padding: 20px;
+  gap: 24px;
+  max-width: 1400px;
+  margin: 0 auto;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 1080px) {
+  .game-review-body {
+    flex-direction: column;
+    align-items: center;
+    padding: 12px;
+  }
+}
+
+/* Left Board Section */
+.review-board-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
+}
+
+.board-eval-row {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+}
+
+/* Evaluation Bar */
+.eval-bar-container {
+  width: 26px;
+  background-color: #2b2824;
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+  border: 1px solid #36322d;
+  user-select: none;
+}
+
+.eval-bar-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background-color: #312e2b;
+}
+
+.eval-bar-fill {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  background-color: #ffffff;
+  transition: height 0.25s ease-out;
+}
+
+.eval-bar-fill.from-bottom {
+  bottom: 0;
+}
+
+.eval-bar-fill.from-top {
+  top: 0;
+}
+
+.eval-bar-label {
+  position: absolute;
+  width: 100%;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  font-family: monospace;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.eval-bar-label.white-winning {
+  bottom: 6px;
+  color: #1a1916;
+}
+
+.eval-bar-label.black-winning {
+  top: 6px;
+  color: #ffffff;
+}
+
+.eval-bar-label.orient-black.white-winning {
+  top: 6px;
+  bottom: auto;
+}
+
+.eval-bar-label.orient-black.black-winning {
+  bottom: 6px;
+  top: auto;
+}
+
+/* Review Board Wrapper */
+.review-board-wrapper {
+  position: relative;
+}
+
+/* Board Navigation Toolbar */
+.review-controls-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: #21201d;
+  border: 1px solid #36322d;
+  border-radius: 8px;
+  padding: 6px 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.review-ctrl-btn {
+  background-color: transparent;
+  color: #d1cfcd;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.review-ctrl-btn:hover:not(:disabled) {
+  background-color: #36322d;
+  color: #ffffff;
+}
+
+.review-ctrl-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.review-ctrl-separator {
+  width: 1px;
+  height: 20px;
+  background-color: #36322d;
+  margin: 0 4px;
+}
+
+.review-ply-indicator {
+  font-size: 13px;
+  font-weight: 600;
+  color: #bab7b4;
+  padding: 0 8px;
+  min-width: 90px;
+  text-align: center;
+}
+
+/* Advantage Chart (EvalGraph) */
+.eval-graph-card {
+  width: 100%;
+  background-color: #21201d;
+  border: 1px solid #36322d;
+  border-radius: 8px;
+  padding: 10px 14px;
+  box-sizing: border-box;
+}
+
+.eval-graph-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.eval-graph-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #9e9b97;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.eval-graph-info {
+  font-size: 12px;
+  color: #bab7b4;
+  font-family: monospace;
+}
+
+.eval-graph-wrapper {
+  position: relative;
+  width: 100%;
+  height: 70px;
+}
+
+.eval-graph-svg {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+  display: block;
+}
+
+.eval-graph-empty {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #6d6a65;
+  font-size: 12px;
+  font-style: italic;
+}
+
+/* Right Panel: Analysis, Accuracy, Move List */
+.review-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 16px;
+  min-width: 320px;
+  max-width: 580px;
+}
+
+@media (max-width: 1080px) {
+  .review-panel {
+    max-width: 100%;
+    width: 100%;
+  }
+}
+
+/* Accuracy Overview Card */
+.accuracy-overview-card {
+  background-color: #21201d;
+  border: 1px solid #36322d;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.accuracy-scores-row {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.accuracy-player-box {
+  flex: 1;
+  background-color: #1a1916;
+  border: 1px solid #2f2b27;
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.player-avatar-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.player-avatar-badge.white {
+  background-color: #f0f0f0;
+  color: #161512;
+  border: 1px solid #ccc;
+}
+
+.player-avatar-badge.black {
+  background-color: #2a2825;
+  color: #f0f0f0;
+  border: 1px solid #4a453f;
+}
+
+.accuracy-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.accuracy-player-name {
+  font-size: 13px;
+  color: #bab7b4;
+  font-weight: 500;
+}
+
+.accuracy-percentage {
+  font-size: 24px;
+  font-weight: 800;
+  color: #81b64c;
+  line-height: 1.1;
+}
+
+/* Classification Breakdown Chips */
+.classification-counts-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.stat-chip {
+  background-color: #1a1916;
+  border: 1px solid #2f2b27;
+  border-radius: 6px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+}
+
+.stat-chip-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #9e9b97;
+}
+
+.stat-chip-counts {
+  display: flex;
+  gap: 8px;
+  font-weight: 700;
+  font-family: monospace;
+}
+
+.white-count {
+  color: #ffffff;
+}
+
+.black-count {
+  color: #8b8782;
+}
+
+/* Current Position Details Card */
+.current-move-card {
+  background-color: #21201d;
+  border: 1px solid #36322d;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.move-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.played-move-display {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.played-move-san {
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.eval-diff-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-family: monospace;
+}
+
+.eval-diff-pill.loss {
+  background-color: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+}
+
+.eval-diff-pill.neutral {
+  background-color: rgba(129, 182, 76, 0.18);
+  color: #81b64c;
+}
+
+/* Move Classification Badges */
+.classification-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.classification-badge.best {
+  background-color: rgba(34, 197, 94, 0.2);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.classification-badge.excellent {
+  background-color: rgba(6, 182, 212, 0.2);
+  color: #22d3ee;
+  border: 1px solid rgba(6, 182, 212, 0.4);
+}
+
+.classification-badge.good {
+  background-color: rgba(59, 130, 246, 0.2);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.4);
+}
+
+.classification-badge.inaccuracy {
+  background-color: rgba(234, 179, 8, 0.2);
+  color: #facc15;
+  border: 1px solid rgba(234, 179, 8, 0.4);
+}
+
+.classification-badge.mistake {
+  background-color: rgba(249, 115, 22, 0.2);
+  color: #fb923c;
+  border: 1px solid rgba(249, 115, 22, 0.4);
+}
+
+.classification-badge.blunder {
+  background-color: rgba(239, 68, 68, 0.2);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+}
+
+.best-move-suggestion-box {
+  background-color: #1a1916;
+  border-left: 3px solid #22c55e;
+  border-radius: 0 6px 6px 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.best-move-label {
+  color: #9e9b97;
+  font-weight: 500;
+}
+
+.best-move-val {
+  color: #4ade80;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.move-explanation-text {
+  font-size: 13px;
+  color: #d1cfcd;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.deepen-analysis-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+
+.deepen-btn {
+  background-color: #2b2824;
+  color: #d1cfcd;
+  border: 1px solid #3d3935;
+  border-radius: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.deepen-btn:hover:not(:disabled) {
+  background-color: #38342f;
+  color: #ffffff;
+  border-color: #55504a;
+}
+
+.deepen-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.deep-pv-preview {
+  font-size: 12px;
+  color: #9e9b97;
+  font-family: monospace;
+}
+
+/* Move Review List (Turn by Turn) */
+.move-review-list-container {
+  background-color: #21201d;
+  border: 1px solid #36322d;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 240px;
+  max-height: 360px;
+  overflow: hidden;
+}
+
+.move-review-header {
+  padding: 10px 14px;
+  background-color: #1a1916;
+  border-bottom: 1px solid #2f2b27;
+  font-size: 12px;
+  font-weight: 700;
+  color: #9e9b97;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.move-review-scroll {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.move-review-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.move-review-scroll::-webkit-scrollbar-thumb {
+  background-color: #36322d;
+  border-radius: 3px;
+}
+
+.turn-row {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #292622;
+  font-size: 13px;
+}
+
+.turn-row:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.turn-number {
+  width: 44px;
+  padding: 8px 10px;
+  color: #6d6a65;
+  font-weight: 600;
+  text-align: right;
+  user-select: none;
+}
+
+.move-cell {
+  flex: 1;
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: none;
+  border: none;
+  color: #d1cfcd;
+  cursor: pointer;
+  text-align: left;
+  border-radius: 4px;
+  margin: 2px 4px;
+  transition: all 0.1s ease;
+}
+
+.move-cell:hover {
+  background-color: #2b2824;
+  color: #ffffff;
+}
+
+.move-cell.active {
+  background-color: #38342f;
+  color: #ffffff;
+  outline: 1px solid #81b64c;
+}
+
+.move-cell-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.move-san {
+  font-weight: 700;
+}
+
+.move-eval {
+  font-size: 11px;
+  color: #7d7a75;
+  font-family: monospace;
+}

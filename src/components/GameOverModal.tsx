@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import type { GameOverState } from '../types/chess';
-import { Trophy, Scale, Check, Clock, RefreshCw } from 'lucide-react';
+import { Trophy, Scale, Check, Clock, RefreshCw, BarChart2 } from 'lucide-react';
 import './GameOverModal.css';
 
 interface GameOverModalProps {
@@ -13,6 +13,7 @@ interface GameOverModalProps {
   onAcceptRematch?: () => void;
   onDeclineRematch?: () => void;
   isMultiplayer?: boolean;
+  onReviewGame?: () => void;
 }
 
 export const GameOverModal: React.FC<GameOverModalProps> = ({
@@ -24,6 +25,7 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
   onAcceptRematch,
   onDeclineRematch,
   isMultiplayer = false,
+  onReviewGame,
 }) => {
   const isDraw = gameOver.winner === 'draw';
   const isWinner = gameOver.winner === 'w' || gameOver.winner === 'b';
@@ -63,6 +65,18 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
             <RefreshCw size={16} className="spin-icon" />
             <span>Opponent offered a rematch with swapped colors!</span>
           </div>
+        )}
+
+        {/* Review Game Button */}
+        {onReviewGame && (
+          <button
+            type="button"
+            className="gameover-btn review-btn"
+            onClick={onReviewGame}
+          >
+            <BarChart2 size={16} />
+            <span>Review Game</span>
+          </button>
         )}
 
         <div className="gameover-actions">

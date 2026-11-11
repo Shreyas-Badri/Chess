@@ -97,6 +97,22 @@
   gap: 6px;
 }
 
+.gameover-btn.review-btn {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  color: #ffffff;
+  width: 100%;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+  font-size: 15px;
+  padding: 13px 20px;
+}
+
+.gameover-btn.review-btn:hover {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  box-shadow: 0 6px 18px rgba(37, 99, 235, 0.45);
+  transform: translateY(-1px);
+}
+
 .gameover-btn.primary {
   background-color: #81b64c;
   color: #ffffff;

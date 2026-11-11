@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import type { Square, PieceSymbol, Color, Move } from 'chess.js';
 import type { PlayerColor } from '../types/chess';
 import { ChessPiece } from './ChessPieces';
@@ -13,7 +13,20 @@ interface MarkerAnnotation {
   square: Square;
 }
 
-interface ChessBoardProps {
+export interface ReviewArrow {
+  from: Square;
+  to: Square;
+  color?: string;
+  opacity?: number;
+}
+
+export interface ReviewHighlight {
+  square: Square;
+  color?: string;
+  className?: string;
+}
+
+export interface ChessBoardProps {
   fen: string;
   orientation: PlayerColor;
   selectedSquare: Square | null;
@@ -23,9 +36,18 @@ interface ChessBoardProps {
   onSquareClick: (square: Square) => void;
   onPieceDrop: (from: Square, to: Square) => void;
   premove?: { from: Square; to: Square } | null;
+  premoves?: Array<{ from: Square; to: Square }>;
   premoveStartSquare?: Square | null;
   onPremoveCancel?: () => void;
+  reviewArrows?: ReviewArrow[];
+  reviewHighlights?: ReviewHighlight[];
 }
+
+const getSquareFromPoint = (clientX: number, clientY: number): Square | null => {
+  const el = document.elementFromPoint(clientX, clientY);
+  const sq = el?.closest('[data-square]')?.getAttribute('data-square');
+  return (sq as Square) || null;
+};
 
 export const ChessBoard: React.FC<ChessBoardProps> = ({
   fen,
@@ -37,8 +59,11 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   onSquareClick,
   onPieceDrop,
   premove = null,
+  premoves,
   premoveStartSquare = null,
   onPremoveCancel,
+  reviewArrows = [],
+  reviewHighlights = [],
 }) => {
   const [draggedSquare, setDraggedSquare] = useState<Square | null>(null);
   const [dragOverSquare, setDragOverSquare] = useState<Square | null>(null);
@@ -49,25 +74,108 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   const [rightDragStart, setRightDragStart] = useState<Square | null>(null);
   const [rightDragHover, setRightDragHover] = useState<Square | null>(null);
 
+  const rightDragStartRef = useRef<Square | null>(null);
+  const rightDragHoverRef = useRef<Square | null>(null);
+  const wasRightDraggingRef = useRef(false);
+
   // Clear arrows and markers when position changes
   useEffect(() => {
     setArrows([]);
     setMarkers([]);
+    rightDragStartRef.current = null;
+    rightDragHoverRef.current = null;
     setRightDragStart(null);
     setRightDragHover(null);
   }, [fen]);
 
-  // Window mouseup listener to release right-click drag safely outside board
+  // Global mousemove and mouseup tracking for robust right-click arrow & marker drawing
   useEffect(() => {
+    const handleWindowMouseMove = (e: MouseEvent) => {
+      if (!rightDragStartRef.current) return;
+      const hoverSq = getSquareFromPoint(e.clientX, e.clientY);
+      if (hoverSq) {
+        if (hoverSq !== rightDragHoverRef.current) {
+          rightDragHoverRef.current = hoverSq;
+          setRightDragHover(hoverSq);
+        }
+      } else {
+        if (rightDragHoverRef.current !== null) {
+          rightDragHoverRef.current = null;
+          setRightDragHover(null);
+        }
+      }
+    };
+
     const handleWindowMouseUp = (e: MouseEvent) => {
-      if (e.button === 2 && rightDragStart) {
+      if (e.button === 2 && rightDragStartRef.current) {
+        e.preventDefault();
+        wasRightDraggingRef.current = true;
+        setTimeout(() => {
+          wasRightDraggingRef.current = false;
+        }, 150);
+
+        const startSquare = rightDragStartRef.current;
+        const endSquare = getSquareFromPoint(e.clientX, e.clientY) || rightDragHoverRef.current;
+
+        if (endSquare) {
+          if (startSquare === endSquare) {
+            // Toggle square circle marker
+            setMarkers((prev) => {
+              const exists = prev.some((m) => m.square === endSquare);
+              if (exists) return prev.filter((m) => m.square !== endSquare);
+              return [...prev, { square: endSquare }];
+            });
+          } else {
+            // Toggle arrow
+            setArrows((prev) => {
+              const exists = prev.some((a) => a.from === startSquare && a.to === endSquare);
+              if (exists) return prev.filter((a) => !(a.from === startSquare && a.to === endSquare));
+              return [...prev, { from: startSquare, to: endSquare }];
+            });
+          }
+        }
+
+        rightDragStartRef.current = null;
+        rightDragHoverRef.current = null;
         setRightDragStart(null);
         setRightDragHover(null);
       }
     };
+
+    const handleContextMenu = (e: MouseEvent) => {
+      if (
+        rightDragStartRef.current ||
+        wasRightDraggingRef.current ||
+        (e.target instanceof Element && e.target.closest('.chessboard-container'))
+      ) {
+        e.preventDefault();
+      }
+    };
+
+    const handleBlur = () => {
+      if (rightDragStartRef.current) {
+        rightDragStartRef.current = null;
+        rightDragHoverRef.current = null;
+        setRightDragStart(null);
+        setRightDragHover(null);
+      }
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove);
     window.addEventListener('mouseup', handleWindowMouseUp);
-    return () => window.removeEventListener('mouseup', handleWindowMouseUp);
-  }, [rightDragStart]);
+    window.addEventListener('contextmenu', handleContextMenu);
+    window.addEventListener('blur', handleBlur);
+
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', handleWindowMouseUp);
+      window.removeEventListener('contextmenu', handleContextMenu);
+      window.removeEventListener('blur', handleBlur);
+    };
+  }, []);
+
+  // Multi-premoves support: combine premoves array or fallback to single premove
+  const allPremoves = premoves && premoves.length > 0 ? premoves : premove ? [premove] : [];
 
   // Parse board 8x8 from FEN
   const fenPosition = fen.split(' ')[0];
@@ -151,10 +259,13 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     }
   };
 
-  // Right-click mouse down
+  // Mouse down on individual square
   const handleSquareMouseDown = (e: React.MouseEvent, sq: Square) => {
     if (e.button === 2) {
       e.preventDefault();
+      rightDragStartRef.current = sq;
+      rightDragHoverRef.current = sq;
+      wasRightDraggingRef.current = false;
       setRightDragStart(sq);
       setRightDragHover(sq);
       if (onPremoveCancel) onPremoveCancel();
@@ -164,39 +275,34 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         setArrows([]);
         setMarkers([]);
       }
-    }
-  };
-
-  // Right-click mouse up
-  const handleSquareMouseUp = (e: React.MouseEvent, sq: Square) => {
-    if (e.button === 2 && rightDragStart) {
-      e.preventDefault();
-      const endSquare = sq;
-      if (rightDragStart === endSquare) {
-        // Toggle square circle marker
-        setMarkers((prev) => {
-          const exists = prev.some((m) => m.square === endSquare);
-          if (exists) return prev.filter((m) => m.square !== endSquare);
-          return [...prev, { square: endSquare }];
-        });
-      } else {
-        // Toggle arrow
-        setArrows((prev) => {
-          const exists = prev.some((a) => a.from === rightDragStart && a.to === endSquare);
-          if (exists) return prev.filter((a) => !(a.from === rightDragStart && a.to === endSquare));
-          return [...prev, { from: rightDragStart, to: endSquare }];
-        });
-      }
+      rightDragStartRef.current = null;
+      rightDragHoverRef.current = null;
       setRightDragStart(null);
       setRightDragHover(null);
     }
   };
 
-  const handleSquareMouseEnter = (sq: Square) => {
-    if (rightDragStart) {
-      setRightDragHover(sq);
+  const handleContainerMouseDown = (e: React.MouseEvent) => {
+    if (e.button === 0) {
+      if (arrows.length > 0 || markers.length > 0) {
+        setArrows([]);
+        setMarkers([]);
+      }
+    } else if (e.button === 2) {
+      e.preventDefault();
     }
   };
+
+  // Collect unique custom colors from reviewArrows for marker defs
+  const customMarkerColors = useMemo(() => {
+    return Array.from(
+      new Set(
+        reviewArrows
+          .map((a) => a.color)
+          .filter((c): c is string => Boolean(c))
+      )
+    );
+  }, [reviewArrows]);
 
   // Render SVG arrow path
   const renderArrowPath = (
@@ -205,7 +311,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     key: string,
     color: string,
     opacity = 0.85,
-    markerHeadId = 'arrowhead-orange'
+    markerHeadId?: string
   ) => {
     const pt1 = squareToSvgCoord(fromSq);
     const pt2 = squareToSvgCoord(toSq);
@@ -217,25 +323,40 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
 
     const isKnight = (absDCol === 1 && absDRow === 2) || (absDCol === 2 && absDRow === 1);
 
+    const resolvedMarkerId =
+      markerHeadId ||
+      (color === '#f59e0b'
+        ? 'arrowhead-orange'
+        : color === '#ef4444'
+        ? 'arrowhead-red'
+        : color === '#22c55e'
+        ? 'arrowhead-green'
+        : color === '#3b82f6'
+        ? 'arrowhead-blue'
+        : color === '#8b5cf6'
+        ? 'arrowhead-purple'
+        : `marker-${color.replace(/[^a-zA-Z0-9]/g, '')}`);
+
     if (isKnight) {
       // L-shaped Knight arrow
       let cornerX = pt1.cx;
       let cornerY = pt2.cy;
       let endX = pt2.cx;
       let endY = pt2.cy;
+      const shorten = 20;
 
       if (absDRow === 2) {
         // 2 squares vertical, 1 square horizontal
         cornerX = pt1.cx;
         cornerY = pt2.cy;
-        endX = pt2.cx > pt1.cx ? pt2.cx - 24 : pt2.cx + 24;
+        endX = pt2.cx > pt1.cx ? pt2.cx - shorten : pt2.cx + shorten;
         endY = pt2.cy;
       } else {
         // 2 squares horizontal, 1 square vertical
         cornerX = pt2.cx;
         cornerY = pt1.cy;
         endX = pt2.cx;
-        endY = pt2.cy > pt1.cy ? pt2.cy - 24 : pt2.cy + 24;
+        endY = pt2.cy > pt1.cy ? pt2.cy - shorten : pt2.cy + shorten;
       }
 
       return (
@@ -248,7 +369,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           strokeLinecap="round"
           strokeLinejoin="round"
           opacity={opacity}
-          markerEnd={`url(#${markerHeadId})`}
+          markerEnd={`url(#${resolvedMarkerId})`}
         />
       );
     }
@@ -257,7 +378,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
     const dx = pt2.cx - pt1.cx;
     const dy = pt2.cy - pt1.cy;
     const dist = Math.hypot(dx, dy) || 1;
-    const shorten = 26;
+    const shorten = 20;
     const targetX = pt2.cx - (dx / dist) * shorten;
     const targetY = pt2.cy - (dy / dist) * shorten;
 
@@ -272,7 +393,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
         strokeWidth="14"
         strokeLinecap="round"
         opacity={opacity}
-        markerEnd={`url(#${markerHeadId})`}
+        markerEnd={`url(#${resolvedMarkerId})`}
       />
     );
   };
@@ -280,6 +401,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
   return (
     <div
       className="chessboard-container"
+      onMouseDown={handleContainerMouseDown}
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="chessboard cm-chessboard default">
@@ -298,9 +420,13 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             const validMoveTarget = validMoves.find((m) => m.to === squareName);
             const isDragOver = dragOverSquare === squareName;
 
-            // Premove classes
-            const isPremoveFrom = premove?.from === squareName || premoveStartSquare === squareName;
-            const isPremoveTo = premove?.to === squareName;
+            // Premove classes (single or multi-premove queue)
+            const isPremoveFrom =
+              allPremoves.some((p) => p.from === squareName) || premoveStartSquare === squareName;
+            const isPremoveTo = allPremoves.some((p) => p.to === squareName);
+
+            // Game Review highlight for this square
+            const reviewHighlight = reviewHighlights.find((rh) => rh.square === squareName);
 
             const showRank = visualColIdx === 0;
             const showFile = visualRowIdx === 7;
@@ -313,11 +439,12 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                   isLastMove ? 'last-move' : ''
                 } ${isInCheck ? 'in-check' : ''} ${isDragOver ? 'drag-over' : ''} ${
                   isPremoveFrom ? 'premove-from' : ''
-                } ${isPremoveTo ? 'premove-to' : ''}`}
+                } ${isPremoveTo ? 'premove-to' : ''} ${reviewHighlight?.className || ''} ${
+                  reviewHighlight && !reviewHighlight.className ? 'review-highlight' : ''
+                }`}
+                style={reviewHighlight?.color ? { backgroundColor: reviewHighlight.color } : undefined}
                 onClick={() => onSquareClick(squareName)}
                 onMouseDown={(e) => handleSquareMouseDown(e, squareName)}
-                onMouseUp={(e) => handleSquareMouseUp(e, squareName)}
-                onMouseEnter={() => handleSquareMouseEnter(squareName)}
                 onDragOver={(e) => handleDragOver(e, squareName)}
                 onDrop={(e) => handleDrop(e, squareName)}
               >
@@ -349,7 +476,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           })
         )}
 
-        {/* SVG Annotations Layer (Arrows, Markers, Premoves) */}
+        {/* SVG Annotations Layer (Arrows, Markers, Premoves, Game Review) */}
         <svg
           className="chessboard-arrows-layer"
           viewBox="0 0 800 800"
@@ -363,7 +490,7 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
           }}
         >
           <defs>
-            {/* Orange Arrow Head */}
+            {/* Orange Arrow Head (User Right-Click) */}
             <marker
               id="arrowhead-orange"
               viewBox="0 0 10 10"
@@ -389,6 +516,45 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
               <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ef4444" />
             </marker>
 
+            {/* Green Arrow Head (Best Move / Review) */}
+            <marker
+              id="arrowhead-green"
+              viewBox="0 0 10 10"
+              refX="6"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#22c55e" />
+            </marker>
+
+            {/* Blue Arrow Head (Alternative / Book Move) */}
+            <marker
+              id="arrowhead-blue"
+              viewBox="0 0 10 10"
+              refX="6"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#3b82f6" />
+            </marker>
+
+            {/* Purple Arrow Head (Brilliant / Engine) */}
+            <marker
+              id="arrowhead-purple"
+              viewBox="0 0 10 10"
+              refX="6"
+              refY="5"
+              markerWidth="7"
+              markerHeight="7"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#8b5cf6" />
+            </marker>
+
             {/* Preview Arrow Head */}
             <marker
               id="arrowhead-preview"
@@ -401,6 +567,25 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
             >
               <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="rgba(245, 158, 11, 0.5)" />
             </marker>
+
+            {/* Dynamic Custom Markers for Review Arrows */}
+            {customMarkerColors.map((col) => {
+              const markerId = `marker-${col.replace(/[^a-zA-Z0-9]/g, '')}`;
+              return (
+                <marker
+                  key={markerId}
+                  id={markerId}
+                  viewBox="0 0 10 10"
+                  refX="6"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill={col} />
+                </marker>
+              );
+            })}
           </defs>
 
           {/* Right-click Circle Markers */}
@@ -417,6 +602,18 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
                 strokeWidth="7"
                 opacity="0.85"
               />
+            );
+          })}
+
+          {/* Game Review Arrows */}
+          {reviewArrows.map((a, idx) => {
+            if (a.from === a.to) return null;
+            return renderArrowPath(
+              a.from,
+              a.to,
+              `review-arrow-${a.from}-${a.to}-${idx}`,
+              a.color || '#22c55e',
+              a.opacity ?? 0.85
             );
           })}
 
@@ -438,17 +635,19 @@ export const ChessBoard: React.FC<ChessBoardProps> = ({
               'arrowhead-preview'
             )}
 
-          {/* Multiplayer Premove Arrow */}
-          {premove &&
-            premove.from !== premove.to &&
-            renderArrowPath(
-              premove.from,
-              premove.to,
-              `premove-${premove.from}-${premove.to}`,
-              '#ef4444',
-              0.9,
-              'arrowhead-red'
-            )}
+          {/* Multiplayer Premoves Arrows (Single or Multi-premoves queue) */}
+          {allPremoves.map((p, idx) =>
+            p.from !== p.to
+              ? renderArrowPath(
+                  p.from,
+                  p.to,
+                  `premove-${p.from}-${p.to}-${idx}`,
+                  '#ef4444',
+                  0.9,
+                  'arrowhead-red'
+                )
+              : null
+          )}
         </svg>
       </div>
     </div>
