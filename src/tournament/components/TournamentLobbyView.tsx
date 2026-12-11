@@ -147,8 +147,11 @@ export const TournamentLobbyView: React.FC<TournamentLobbyViewProps> = ({
               <dt>Time Control</dt>
               <dd>
                 <Clock size={14} />{' '}
-                {Math.floor(tournament.timeControl / 60)} min
-                {tournament.increment > 0 ? ` + ${tournament.increment}s` : ''}
+                {tournament.timeControl === 0 || tournament.timeControlId === 'unlimited'
+                  ? 'Unlimited (No Timer)'
+                  : `${Math.floor(tournament.timeControl / 60)} min${
+                      tournament.increment > 0 ? ` + ${tournament.increment}s` : ''
+                    }`}
               </dd>
             </div>
             <div className="trn-info-item">

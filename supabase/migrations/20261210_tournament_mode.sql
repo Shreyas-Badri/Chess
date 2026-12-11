@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS public.tournaments (
     CHECK (phase IN ('lobby', 'swiss', 'playoff', 'final', 'completed', 'cancelled')),
   participant_limit INTEGER NOT NULL DEFAULT 12 CHECK (participant_limit BETWEEN 4 AND 12),
   time_control_id VARCHAR(20) NOT NULL DEFAULT '5|3',
-  time_control INTEGER NOT NULL DEFAULT 300 CHECK (time_control IN (180, 300, 600)),
+  time_control INTEGER NOT NULL DEFAULT 300 CHECK (time_control IN (0, 180, 300, 600)),
   increment INTEGER NOT NULL DEFAULT 3 CHECK (increment IN (0, 3)),
   total_rounds INTEGER NOT NULL DEFAULT 3 CHECK (total_rounds BETWEEN 3 AND 4),
   current_round INTEGER NOT NULL DEFAULT 0,
@@ -1462,7 +1462,7 @@ BEGIN
   IF p_participant_limit < 4 OR p_participant_limit > 12 THEN
     RAISE EXCEPTION 'Participant limit must be between 4 and 12';
   END IF;
-  IF p_time_control NOT IN (180, 300, 600) OR p_increment NOT IN (0, 3) THEN
+  IF p_time_control NOT IN (0, 180, 300, 600) OR p_increment NOT IN (0, 3) THEN
     RAISE EXCEPTION 'Invalid tournament time control';
   END IF;
 
@@ -1923,38 +1923,41 @@ BEGIN
     RAISE EXCEPTION 'INVALID_FEN';
   END IF;
 
-  -- Authoritative server-side clock calculation using database clock_timestamp()
-  v_last_move_at := COALESCE((v_gs->>'lastMoveAt')::timestamptz, v_m.started_at);
-  v_elapsed_ms := GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (v_now - v_last_move_at)) * 1000)::int);
+  -- Authoritative server-side clock calculation (skipped when time_control = 0 / Unlimited)
   v_white_ms := (v_gs->>'whiteTimeMs')::int;
   v_black_ms := (v_gs->>'blackTimeMs')::int;
-  v_inc_ms := v_t.increment * 1000;
 
-  IF v_my_color = 'w' THEN
-    v_white_ms := v_white_ms - v_elapsed_ms;
-    IF v_white_ms <= 0 THEN
-      -- Timeout occurred before move landed on server
-      v_gs := jsonb_set(v_gs, '{whiteTimeMs}', '0'::jsonb);
-      v_final_result := CASE WHEN public._has_insufficient_material_fen(v_gs->>'fen') THEN 'draw' ELSE 'black' END;
-      UPDATE public.tournament_matches
-      SET status = 'completed', result = v_final_result, result_reason = 'timeout', game_state = v_gs, completed_at = v_now
-      WHERE id = p_match_id;
-      PERFORM public._advance_tournament_locked(v_m.tournament_id);
-      RETURN jsonb_build_object('status', 'timeout', 'result', v_final_result);
+  IF v_t.time_control > 0 THEN
+    v_last_move_at := COALESCE((v_gs->>'lastMoveAt')::timestamptz, v_m.started_at);
+    v_elapsed_ms := GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (v_now - v_last_move_at)) * 1000)::int);
+    v_inc_ms := v_t.increment * 1000;
+
+    IF v_my_color = 'w' THEN
+      v_white_ms := v_white_ms - v_elapsed_ms;
+      IF v_white_ms <= 0 THEN
+        -- Timeout occurred before move landed on server
+        v_gs := jsonb_set(v_gs, '{whiteTimeMs}', '0'::jsonb);
+        v_final_result := CASE WHEN public._has_insufficient_material_fen(v_gs->>'fen') THEN 'draw' ELSE 'black' END;
+        UPDATE public.tournament_matches
+        SET status = 'completed', result = v_final_result, result_reason = 'timeout', game_state = v_gs, completed_at = v_now
+        WHERE id = p_match_id;
+        PERFORM public._advance_tournament_locked(v_m.tournament_id);
+        RETURN jsonb_build_object('status', 'timeout', 'result', v_final_result);
+      END IF;
+      v_white_ms := v_white_ms + v_inc_ms;
+    ELSE
+      v_black_ms := v_black_ms - v_elapsed_ms;
+      IF v_black_ms <= 0 THEN
+        v_gs := jsonb_set(v_gs, '{blackTimeMs}', '0'::jsonb);
+        v_final_result := CASE WHEN public._has_insufficient_material_fen(v_gs->>'fen') THEN 'draw' ELSE 'white' END;
+        UPDATE public.tournament_matches
+        SET status = 'completed', result = v_final_result, result_reason = 'timeout', game_state = v_gs, completed_at = v_now
+        WHERE id = p_match_id;
+        PERFORM public._advance_tournament_locked(v_m.tournament_id);
+        RETURN jsonb_build_object('status', 'timeout', 'result', v_final_result);
+      END IF;
+      v_black_ms := v_black_ms + v_inc_ms;
     END IF;
-    v_white_ms := v_white_ms + v_inc_ms;
-  ELSE
-    v_black_ms := v_black_ms - v_elapsed_ms;
-    IF v_black_ms <= 0 THEN
-      v_gs := jsonb_set(v_gs, '{blackTimeMs}', '0'::jsonb);
-      v_final_result := CASE WHEN public._has_insufficient_material_fen(v_gs->>'fen') THEN 'draw' ELSE 'white' END;
-      UPDATE public.tournament_matches
-      SET status = 'completed', result = v_final_result, result_reason = 'timeout', game_state = v_gs, completed_at = v_now
-      WHERE id = p_match_id;
-      PERFORM public._advance_tournament_locked(v_m.tournament_id);
-      RETURN jsonb_build_object('status', 'timeout', 'result', v_final_result);
-    END IF;
-    v_black_ms := v_black_ms + v_inc_ms;
   END IF;
 
   v_next_turn := CASE WHEN v_my_color = 'w' THEN 'b' ELSE 'w' END;
@@ -2188,6 +2191,7 @@ SET search_path = public, pg_temp
 AS $$
 DECLARE
   v_m RECORD;
+  v_t RECORD;
   v_gs JSONB;
   v_turn TEXT;
   v_now TIMESTAMPTZ := clock_timestamp();
@@ -2202,9 +2206,12 @@ BEGIN
     RAISE EXCEPTION 'UNAUTHORIZED';
   END IF;
 
-  PERFORM 1 FROM public.tournaments WHERE id = v_m.tournament_id FOR UPDATE;
+  SELECT * INTO v_t FROM public.tournaments WHERE id = v_m.tournament_id FOR UPDATE;
   IF v_m.status = 'completed' THEN
     RETURN jsonb_build_object('status', 'already_completed', 'result', v_m.result);
+  END IF;
+  IF v_t.time_control = 0 THEN
+    RAISE EXCEPTION 'UNLIMITED_TIME_CONTROL';
   END IF;
 
   IF p_player_id NOT IN (v_m.white_player_id, v_m.black_player_id) THEN

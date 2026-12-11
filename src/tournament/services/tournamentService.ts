@@ -179,6 +179,9 @@ export function mapTournamentError(err: unknown): string {
   if (rawMsg.includes('CLOCK_NOT_EXPIRED')) {
     return 'Server clock has not expired yet.';
   }
+  if (rawMsg.includes('UNLIMITED_TIME_CONTROL')) {
+    return 'Timeout cannot be claimed in Unlimited time mode.';
+  }
   if (rawMsg.includes('GRACE_PERIOD_NOT_ELAPSED')) {
     return 'Opponent is still within the 60-second reconnection grace period.';
   }
@@ -199,7 +202,10 @@ function isSupabaseSchemaMissingError(err: unknown): boolean {
     code === '42P01' ||
     msg.includes('Could not find the function') ||
     msg.includes('Could not find the table') ||
-    msg.includes('schema cache')
+    msg.includes('schema cache') ||
+    msg.includes('Failed to fetch') ||
+    msg.includes('NetworkError') ||
+    msg.includes('fetch failed')
   );
 }
 

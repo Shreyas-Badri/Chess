@@ -43,8 +43,12 @@ export function createInitialGameState(
 export function computeLiveClockMs(
   gameState: TournamentMatchGameState,
   status: TournamentMatch['status'],
-  serverNowMs: number
+  serverNowMs: number,
+  isUnlimited = false
 ): { whiteMs: number; blackMs: number } {
+  if (isUnlimited) {
+    return { whiteMs: 0, blackMs: 0 };
+  }
   if (status !== 'in_progress') {
     return { whiteMs: gameState.whiteTimeMs, blackMs: gameState.blackTimeMs };
   }
@@ -498,19 +502,28 @@ export class LocalTournamentEngine {
     if (match.gameState.turn !== myColor) throw new Error('NOT_YOUR_TURN');
     if (params.ply !== match.gameState.ply + 1) throw new Error('STALE_PLY');
 
-    // Authoritative clock calculation
-    const live = computeLiveClockMs(match.gameState, match.status, nowMs);
-    const activeRemaining = myColor === 'w' ? live.whiteMs : live.blackMs;
-    if (activeRemaining <= 0) {
-      const chess = new Chess(match.gameState.fen);
-      match.gameState.whiteTimeMs = myColor === 'w' ? 0 : live.whiteMs;
-      match.gameState.blackTimeMs = myColor === 'b' ? 0 : live.blackMs;
-      match.status = 'completed';
-      match.result = chess.isInsufficientMaterial() ? 'draw' : myColor === 'w' ? 'black' : 'white';
-      match.resultReason = 'timeout';
-      match.completedAt = nowIso;
-      LocalTournamentEngine.advanceIfRoundCompleted(next, nowIso);
-      return next;
+    const isUnlimited = next.tournament.timeControl === 0 || next.tournament.timeControlId === 'unlimited';
+
+    // Authoritative clock calculation (skipped in Unlimited mode)
+    let whiteMs = match.gameState.whiteTimeMs;
+    let blackMs = match.gameState.blackTimeMs;
+    if (!isUnlimited) {
+      const live = computeLiveClockMs(match.gameState, match.status, nowMs, false);
+      const activeRemaining = myColor === 'w' ? live.whiteMs : live.blackMs;
+      if (activeRemaining <= 0) {
+        const chess = new Chess(match.gameState.fen);
+        match.gameState.whiteTimeMs = myColor === 'w' ? 0 : live.whiteMs;
+        match.gameState.blackTimeMs = myColor === 'b' ? 0 : live.blackMs;
+        match.status = 'completed';
+        match.result = chess.isInsufficientMaterial() ? 'draw' : myColor === 'w' ? 'black' : 'white';
+        match.resultReason = 'timeout';
+        match.completedAt = nowIso;
+        LocalTournamentEngine.advanceIfRoundCompleted(next, nowIso);
+        return next;
+      }
+      const incMs = next.tournament.increment * 1000;
+      whiteMs = myColor === 'w' ? activeRemaining + incMs : match.gameState.whiteTimeMs;
+      blackMs = myColor === 'b' ? activeRemaining + incMs : match.gameState.blackTimeMs;
     }
 
     // Reconstruct full chess history so threefold repetition / 50-move rule are evaluated accurately
@@ -528,10 +541,6 @@ export class LocalTournamentEngine {
       promotion: params.promotion,
     });
     if (!moveRes) throw new Error('ILLEGAL_MOVE');
-
-    const incMs = next.tournament.increment * 1000;
-    const whiteMs = myColor === 'w' ? activeRemaining + incMs : match.gameState.whiteTimeMs;
-    const blackMs = myColor === 'b' ? activeRemaining + incMs : match.gameState.blackTimeMs;
 
     match.gameState = {
       fen: chess.fen(),
@@ -681,11 +690,14 @@ export class LocalTournamentEngine {
     const match = next.matches.find((m) => m.id === matchId);
     if (!match) throw new Error('MATCH_NOT_FOUND');
     if (match.status === 'completed') return next;
+    if (next.tournament.timeControl === 0 || next.tournament.timeControlId === 'unlimited') {
+      throw new Error('UNLIMITED_TIME_CONTROL');
+    }
     if (match.whitePlayerId !== playerId && match.blackPlayerId !== playerId) {
       throw new Error('NOT_A_MATCH_PARTICIPANT');
     }
 
-    const live = computeLiveClockMs(match.gameState, match.status, nowMs);
+    const live = computeLiveClockMs(match.gameState, match.status, nowMs, false);
     const turn = match.gameState.turn;
     const remaining = turn === 'w' ? live.whiteMs : live.blackMs;
     if (remaining > 0) {

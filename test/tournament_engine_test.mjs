@@ -357,7 +357,7 @@ console.log('\n--- 3. Chess Rules, Scoring, Buchholz & Duplicate Result Protecti
 // ------------------------------------------------------------------
 console.log('\n--- 4. Championship Final Draw Tiebreak, Authoritative Clocks & Disconnect Grace ---');
 {
-  const tc3m = TOURNAMENT_TIME_CONTROLS[0]; // 3 min + 0s
+  const tc3m = TOURNAMENT_TIME_CONTROLS.find((t) => t.id === '3m'); // 3 min + 0s
   const { snap: lobby, hostId } = createLobbyWithPlayers(4, tc3m);
   let snap = LocalTournamentEngine.startTournament(lobby, hostId, {
     nowIso: '2026-12-10T14:00:00.000Z',
@@ -531,6 +531,36 @@ console.log('\n--- 6. Threefold Repetition, Idempotency & Explicit 2-Way Playoff
   const totalPts = snap.standings.reduce((acc, s) => acc + s.points, 0);
   // 3 rounds * (2 matches * 1pt + 1 bye * 1pt) = 9.0 pts total!
   assert(totalPts === 9, `Total Swiss points across 5P 3R === 9.0 (got ${totalPts})`);
+}
+
+// ------------------------------------------------------------------
+// 7. Unlimited Time Control Mode in Tournament
+// ------------------------------------------------------------------
+console.log('\n--- 7. Unlimited Time Control Mode ---');
+{
+  const tcUnlimited = TOURNAMENT_TIME_CONTROLS.find((t) => t.id === 'unlimited');
+  assert(Boolean(tcUnlimited && tcUnlimited.isUnlimited && tcUnlimited.initialSeconds === 0), 'Unlimited time control preset exists');
+  const { snap: lobby, hostId } = createLobbyWithPlayers(4, tcUnlimited);
+  let snap = LocalTournamentEngine.startTournament(lobby, hostId, {
+    nowIso: '2026-12-11T10:00:00.000Z',
+  });
+  const m1 = snap.matches[0];
+  // Move made 2 hours later should succeed without triggering timeout in Unlimited mode
+  snap = LocalTournamentEngine.submitMove(snap, {
+    matchId: m1.id,
+    playerId: m1.whitePlayerId,
+    ply: 1,
+    from: 'e2',
+    to: 'e4',
+    nowIso: '2026-12-11T12:00:00.000Z',
+  });
+  const updated = snap.matches.find((m) => m.id === m1.id);
+  assert(updated.status === 'in_progress' && updated.gameState.ply === 1, 'Unlimited mode allows moves without timeout even after hours');
+  assertThrows(
+    () => LocalTournamentEngine.claimTimeout(snap, m1.id, m1.whitePlayerId, '2026-12-11T12:05:00.000Z'),
+    'UNLIMITED_TIME_CONTROL',
+    'Timeout claim rejected in Unlimited mode'
+  );
 }
 
 console.log('\n====================================================');

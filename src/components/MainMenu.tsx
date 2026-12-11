@@ -1,26 +1,12 @@
-import React, { useState } from 'react';
-import { Users, Globe, Trophy, Settings, ShieldCheck, Sparkles, Monitor, RotateCcw, Award } from 'lucide-react';
+import React from 'react';
+import { Users, Globe, Trophy, ShieldCheck, Sparkles, Monitor, RotateCcw, Award } from 'lucide-react';
 import './MainMenu.css';
-import { getSupabaseConfig, saveSupabaseConfig, isSupabaseConfigured } from '../utils/supabase';
 
 interface MainMenuProps {
   onSelectMode: (mode: 'pass-and-play' | 'multiplayer' | 'tournament') => void;
 }
 
 export const MainMenu: React.FC<MainMenuProps> = ({ onSelectMode }) => {
-  const [showSettings, setShowSettings] = useState<boolean>(false);
-  const [config, setConfig] = useState(getSupabaseConfig());
-  const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
-
-  const handleSaveConfig = (e: React.FormEvent) => {
-    e.preventDefault();
-    saveSupabaseConfig(config.url, config.anonKey);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2500);
-  };
-
-  const configured = isSupabaseConfigured();
-
   return (
     <div className="main-menu-container">
       {/* Background Decorative Chess Grid */}
@@ -32,21 +18,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onSelectMode }) => {
           <div className="menu-logo-badge">♟</div>
           <span className="menu-brand-name">Chess Arena</span>
         </div>
-
-        <button
-          type="button"
-          className="menu-settings-btn"
-          onClick={() => setShowSettings(true)}
-          title="Supabase Settings"
-        >
-          <Settings size={17} />
-          <span>Supabase Config</span>
-          {configured ? (
-            <span className="status-dot connected" title="Configured" />
-          ) : (
-            <span className="status-dot unconfigured" title="Needs keys / using local peer" />
-          )}
-        </button>
       </header>
 
       {/* Hero Section */}
@@ -210,84 +181,6 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onSelectMode }) => {
           </button>
         </div>
       </div>
-
-      {/* Supabase Settings Modal */}
-      {showSettings && (
-        <div className="modal-backdrop" onClick={() => setShowSettings(false)}>
-          <div className="settings-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="settings-modal-header">
-              <div className="settings-modal-title">
-                <Settings size={20} />
-                <span>Supabase Configuration</span>
-              </div>
-              <button
-                type="button"
-                className="close-settings-btn"
-                onClick={() => setShowSettings(false)}
-              >
-                ✕
-              </button>
-            </div>
-
-            <p className="settings-modal-desc">
-              Connect your Supabase project for real-time online multiplayer across different machines.
-            </p>
-
-            <form onSubmit={handleSaveConfig} className="settings-form">
-              <div className="form-group">
-                <label htmlFor="sb-url">Supabase Project URL</label>
-                <input
-                  id="sb-url"
-                  type="text"
-                  placeholder="https://xyzcompany.supabase.co"
-                  value={config.url}
-                  onChange={(e) => setConfig({ ...config, url: e.target.value.trim() })}
-                />
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="sb-key">Supabase Anon / Public Key</label>
-                <input
-                  id="sb-key"
-                  type="text"
-                  placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI..."
-                  value={config.anonKey}
-                  onChange={(e) => setConfig({ ...config, anonKey: e.target.value.trim() })}
-                />
-              </div>
-
-              <div className="settings-info-box">
-                <strong>Where to find these:</strong>
-                <ol>
-                  <li>Log in to <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">supabase.com/dashboard</a></li>
-                  <li>Select your project &rarr; <strong>Project Settings</strong> (gear icon) &rarr; <strong>API</strong></li>
-                  <li>Copy <strong>Project URL</strong> and <strong>Project API Keys (anon / public)</strong></li>
-                </ol>
-                <p className="fallback-note">
-                  💡 <em>Note: If credentials are not entered yet, multiplayer automatically uses local browser peer channels so you can test across two tabs instantly!</em>
-                </p>
-              </div>
-
-              {saveSuccess && (
-                <div className="save-success-msg">✓ Supabase credentials saved successfully!</div>
-              )}
-
-              <div className="settings-actions">
-                <button type="submit" className="save-settings-btn">
-                  Save Credentials
-                </button>
-                <button
-                  type="button"
-                  className="cancel-settings-btn"
-                  onClick={() => setShowSettings(false)}
-                >
-                  Close
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

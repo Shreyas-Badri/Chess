@@ -134,16 +134,19 @@ export const TournamentMatchBoard: React.FC<TournamentMatchBoardProps> = ({
   const [showResignConfirm, setShowResignConfirm] = useState<boolean>(false);
   const [submittingMove, setSubmittingMove] = useState<boolean>(false);
 
+  const isUnlimited =
+    tournament.timeControl === 0 || tournament.timeControlId === 'unlimited';
+
   // Live clock tick (set only inside async interval callback)
   const [liveTickMs, setLiveTickMs] = useState<number>(() => Date.now() + serverClockOffsetMs);
 
   useEffect(() => {
-    if (match.status !== 'in_progress') return;
+    if (match.status !== 'in_progress' || isUnlimited) return;
     const interval = setInterval(() => {
       setLiveTickMs(Date.now() + serverClockOffsetMs);
     }, 100);
     return () => clearInterval(interval);
-  }, [match.status, match.id, serverClockOffsetMs]);
+  }, [match.status, match.id, serverClockOffsetMs, isUnlimited]);
 
   const parsedServerNow = Date.parse(snapshot.serverNow);
   const tickNowMs =
@@ -153,11 +156,16 @@ export const TournamentMatchBoard: React.FC<TournamentMatchBoardProps> = ({
       ? parsedServerNow
       : liveTickMs;
 
-  const liveClock = computeLiveClockMs(match.gameState, match.status, tickNowMs);
+  const liveClock = computeLiveClockMs(
+    match.gameState,
+    match.status,
+    tickNowMs,
+    isUnlimited
+  );
 
   // Automatic server-verified timeout trigger
   useEffect(() => {
-    if (match.status !== 'in_progress' || !isParticipant) return;
+    if (match.status !== 'in_progress' || !isParticipant || isUnlimited) return;
     const activeRemaining =
       match.gameState.turn === 'w' ? liveClock.whiteMs : liveClock.blackMs;
     if (activeRemaining <= 0) {
@@ -170,6 +178,7 @@ export const TournamentMatchBoard: React.FC<TournamentMatchBoardProps> = ({
     liveClock.whiteMs,
     liveClock.blackMs,
     isParticipant,
+    isUnlimited,
     chess,
     onClaimTimeout,
   ]);
@@ -631,12 +640,17 @@ export const TournamentMatchBoard: React.FC<TournamentMatchBoardProps> = ({
             color={topColor}
             name={getSideName(topColor)}
             isTurn={match.status === 'in_progress' && match.gameState.turn === topColor}
-            timeDisplay={formatClockMs(topColor === 'w' ? liveClock.whiteMs : liveClock.blackMs)}
+            timeDisplay={
+              isUnlimited
+                ? '∞'
+                : formatClockMs(topColor === 'w' ? liveClock.whiteMs : liveClock.blackMs)
+            }
             isLowTime={
+              !isUnlimited &&
               (topColor === 'w' ? liveClock.whiteMs : liveClock.blackMs) <= 20000 &&
               (topColor === 'w' ? liveClock.whiteMs : liveClock.blackMs) > 0
             }
-            isUnlimited={false}
+            isUnlimited={isUnlimited}
             captured={capturedPieces.captured}
             advantage={capturedPieces.advantage}
           />
@@ -662,12 +676,17 @@ export const TournamentMatchBoard: React.FC<TournamentMatchBoardProps> = ({
             color={bottomColor}
             name={getSideName(bottomColor)}
             isTurn={match.status === 'in_progress' && match.gameState.turn === bottomColor}
-            timeDisplay={formatClockMs(bottomColor === 'w' ? liveClock.whiteMs : liveClock.blackMs)}
+            timeDisplay={
+              isUnlimited
+                ? '∞'
+                : formatClockMs(bottomColor === 'w' ? liveClock.whiteMs : liveClock.blackMs)
+            }
             isLowTime={
+              !isUnlimited &&
               (bottomColor === 'w' ? liveClock.whiteMs : liveClock.blackMs) <= 20000 &&
               (bottomColor === 'w' ? liveClock.whiteMs : liveClock.blackMs) > 0
             }
-            isUnlimited={false}
+            isUnlimited={isUnlimited}
             captured={capturedPieces.captured}
             advantage={capturedPieces.advantage}
           />

@@ -88,13 +88,6 @@ export const TournamentApp: React.FC<TournamentAppProps> = ({ onBackToMenu }) =>
     !snap.isParticipant &&
     snap.tournament.status !== 'cancelled';
 
-  const backendLabel =
-    trn.backendMode === 'supabase'
-      ? 'Supabase Authoritative Sync'
-      : trn.backendMode === 'local_fallback_unmigrated'
-      ? 'Local Multi-Tab Mode (Apply SQL migration for cross-device play)'
-      : 'Local Multi-Tab Mode (Configure Supabase for cross-device play)';
-
   return (
     <div className="trn-shell">
       <header className="app-header trn-header">
@@ -126,15 +119,6 @@ export const TournamentApp: React.FC<TournamentAppProps> = ({ onBackToMenu }) =>
         </div>
 
         <div className="header-actions">
-          <span
-            className={`trn-backend-pill ${
-              trn.backendMode === 'supabase' ? 'online' : 'local'
-            }`}
-            title={backendLabel}
-          >
-            {trn.backendMode === 'supabase' ? 'Supabase Sync' : 'Local Tab Sync'}
-          </span>
-
           {snap && (
             <span
               className={`trn-rt-pill ${trn.realtimeStatus}`}
@@ -176,16 +160,6 @@ export const TournamentApp: React.FC<TournamentAppProps> = ({ onBackToMenu }) =>
           </button>
         </div>
       </header>
-
-      {trn.backendMode !== 'supabase' && (
-        <div className="trn-mode-notice" role="status">
-          <span>
-            {trn.backendMode === 'local_fallback_unmigrated'
-              ? 'Running in Local Multi-Tab Mode because the Supabase tournament SQL migration has not been applied to this project yet. Cross-tab testing works locally; apply supabase/migrations/20261210_tournament_mode.sql in Supabase for cross-device online tournaments.'
-              : 'Running in Local Multi-Tab Mode (Supabase not configured). Open multiple browser tabs to test a 4–12 player tournament immediately.'}
-          </span>
-        </div>
-      )}
 
       {trn.realtimeStatus !== 'connected' && snap && (
         <div className="trn-warning-banner" role="status">

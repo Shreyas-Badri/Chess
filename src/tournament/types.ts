@@ -28,19 +28,29 @@ export type TournamentResultReason =
   | 'disconnect_forfeit';
 
 export interface TournamentTimeControl {
-  id: '3m' | '5m' | '5|3' | '10m';
+  id: 'unlimited' | '3m' | '5m' | '5|3' | '10m';
   name: string;
   initialSeconds: number;
   incrementSeconds: number;
+  isUnlimited: boolean;
   description: string;
 }
 
 export const TOURNAMENT_TIME_CONTROLS: TournamentTimeControl[] = [
   {
+    id: 'unlimited',
+    name: 'Unlimited (No Timer)',
+    initialSeconds: 0,
+    incrementSeconds: 0,
+    isUnlimited: true,
+    description: 'Play with no clock or time constraints',
+  },
+  {
     id: '3m',
     name: '3 min',
     initialSeconds: 180,
     incrementSeconds: 0,
+    isUnlimited: false,
     description: 'Blitz • 3 minutes per player',
   },
   {
@@ -48,6 +58,7 @@ export const TOURNAMENT_TIME_CONTROLS: TournamentTimeControl[] = [
     name: '5 min',
     initialSeconds: 300,
     incrementSeconds: 0,
+    isUnlimited: false,
     description: 'Blitz • 5 minutes per player',
   },
   {
@@ -55,6 +66,7 @@ export const TOURNAMENT_TIME_CONTROLS: TournamentTimeControl[] = [
     name: '5 min + 3s',
     initialSeconds: 300,
     incrementSeconds: 3,
+    isUnlimited: false,
     description: 'Blitz • 5 minutes + 3-second increment (Default)',
   },
   {
@@ -62,11 +74,12 @@ export const TOURNAMENT_TIME_CONTROLS: TournamentTimeControl[] = [
     name: '10 min',
     initialSeconds: 600,
     incrementSeconds: 0,
+    isUnlimited: false,
     description: 'Rapid • 10 minutes per player',
   },
 ];
 
-export const DEFAULT_TOURNAMENT_TIME_CONTROL = TOURNAMENT_TIME_CONTROLS[2]; // 5 min + 3s
+export const DEFAULT_TOURNAMENT_TIME_CONTROL = TOURNAMENT_TIME_CONTROLS[3]; // 5 min + 3s
 export const TOURNAMENT_MIN_PARTICIPANTS = 4;
 export const TOURNAMENT_MAX_PARTICIPANTS = 12;
 export const TOURNAMENT_FORFEIT_GRACE_SECONDS = 60;
