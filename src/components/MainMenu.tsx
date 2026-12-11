@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { Users, Globe, Settings, ShieldCheck, Sparkles, Monitor, RotateCcw } from 'lucide-react';
+import { Users, Globe, Trophy, Settings, ShieldCheck, Sparkles, Monitor, RotateCcw, Award } from 'lucide-react';
 import './MainMenu.css';
 import { getSupabaseConfig, saveSupabaseConfig, isSupabaseConfigured } from '../utils/supabase';
 
 interface MainMenuProps {
-  onSelectMode: (mode: 'pass-and-play' | 'multiplayer') => void;
+  onSelectMode: (mode: 'pass-and-play' | 'multiplayer' | 'tournament') => void;
 }
 
 export const MainMenu: React.FC<MainMenuProps> = ({ onSelectMode }) => {
@@ -158,6 +158,55 @@ export const MainMenu: React.FC<MainMenuProps> = ({ onSelectMode }) => {
             }}
           >
             Play Multiplayer
+          </button>
+        </div>
+
+        {/* Card 3: Tournament */}
+        <div
+          className="mode-card tournament-card"
+          onClick={() => onSelectMode('tournament')}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') onSelectMode('tournament');
+          }}
+        >
+          <div className="mode-card-header">
+            <div className="mode-icon-wrapper tournament-icon">
+              <Trophy size={30} />
+            </div>
+            <div className="mode-badge tournament-badge">Tournament</div>
+          </div>
+
+          <h2 className="mode-name">Tournament</h2>
+          <p className="mode-desc">
+            Host or join private 4–12 player Swiss tournaments with live standings and a championship final.
+          </p>
+
+          <ul className="mode-feature-list">
+            <li>
+              <Users size={15} />
+              <span>4–12 players via room code</span>
+            </li>
+            <li>
+              <Award size={15} />
+              <span>Swiss rounds & Buchholz tiebreakers</span>
+            </li>
+            <li>
+              <Trophy size={15} />
+              <span>Top-2 Championship Final & Game Review</span>
+            </li>
+          </ul>
+
+          <button
+            type="button"
+            className="mode-launch-btn tournament-btn"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectMode('tournament');
+            }}
+          >
+            Enter Tournament
           </button>
         </div>
       </div>

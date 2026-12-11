@@ -141,11 +141,18 @@
 /* Mode Cards */
 .mode-cards-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(280px, 420px));
-  gap: 28px;
+  grid-template-columns: repeat(3, minmax(260px, 340px));
+  gap: 24px;
   width: 100%;
-  max-width: 900px;
+  max-width: 1080px;
+  justify-content: center;
   z-index: 1;
+}
+
+@media (max-width: 960px) {
+  .mode-cards-grid {
+    grid-template-columns: repeat(auto-fit, minmax(270px, 380px));
+  }
 }
 
 @media (max-width: 720px) {
@@ -199,6 +206,11 @@
   color: #81b64c;
 }
 
+.tournament-icon {
+  background: rgba(245, 184, 65, 0.16);
+  color: #f5b841;
+}
+
 .mode-badge {
   font-size: 11px;
   font-weight: 700;
@@ -218,6 +230,12 @@
   background: rgba(129, 182, 76, 0.15);
   color: #81b64c;
   border: 1px solid rgba(129, 182, 76, 0.3);
+}
+
+.tournament-badge {
+  background: rgba(245, 184, 65, 0.15);
+  color: #f5b841;
+  border: 1px solid rgba(245, 184, 65, 0.35);
 }
 
 .mode-name {
@@ -289,6 +307,17 @@
 .multiplayer-btn:hover {
   background-color: #92c55d;
   box-shadow: 0 6px 18px rgba(129, 182, 76, 0.45);
+}
+
+.tournament-btn {
+  background-color: #d99b26;
+  color: #181715;
+  box-shadow: 0 4px 14px rgba(217, 155, 38, 0.3);
+}
+
+.tournament-btn:hover {
+  background-color: #ebb03c;
+  box-shadow: 0 6px 18px rgba(235, 176, 60, 0.42);
 }
 
 /* Settings Modal */
